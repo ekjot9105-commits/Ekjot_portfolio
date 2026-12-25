@@ -22,7 +22,7 @@ void main(){
 import { threshold } from "./threshold";
 import { Flight } from "./Flight";
 // Sample the last presented frame only on a location change. This also
-// captures a partly completed dissolve when the visitor changes course.
+// captures a partially completed pan when the visitor changes course.
 export function Passage({
 	still,
 	loaded,
@@ -30,7 +30,7 @@ export function Passage({
 }: {
 	still: boolean;
 	loaded: { current: number };
-	phase: { current: number };
+	phase: { current: number; direction?: number };
 }) {
 	const overlay = useRef<T.Mesh>(null);
 	const captured = useRef(false);
@@ -39,7 +39,7 @@ export function Passage({
 		() => ({
 			previous: { value: new T.FramebufferTexture(1, 1) },
 			progress: { value: 1 },
-			destination: { value: 0 },
+			direction: { value: 1 },
 			aspect: { value: 1 },
 		}),
 		[],
@@ -71,13 +71,14 @@ export function Passage({
 			captured.current = animate;
 			phase.current = animate || (intro && !still) ? 0 : 1;
 			uniforms.aspect.value = width / height;
-			uniforms.destination.value = room;
+			uniforms.direction.value = room < s.room ? -1 : 1;
+			phase.direction = uniforms.direction.value;
 			Object.assign(s, { room, width, height, guided: intro });
 		} else if (still || (s.guided && !intro)) phase.current = 1;
 		else if (room < 0 || loaded.current === room) {
 			phase.current = Math.min(
 				1,
-				phase.current + Math.min(dt, 0.1) / (s.guided ? 3.35 : 1.08),
+				phase.current + Math.min(dt, 0.1) / (s.guided ? 2.55 : 0.95),
 			);
 		}
 		if (intro && phase.current === 1) settle();

@@ -6,14 +6,7 @@ import { backgrounds, vertex } from "./Passage";
 import { landscapeLight } from "./landscapeLight";
 
 const focus = [0.58, 0.765, 0.541, 0.746, 0.545, 0.763];
-const approach = [
-	[0, 1],
-	[-1, 0.75],
-	[1, -0.55],
-	[-0.45, 1],
-	[0.2, -0.65],
-	[1, 0.12],
-];
+
 const colors = [
 	"#ffe2aa",
 	"#97c7ff",
@@ -128,7 +121,7 @@ export default function Gallery({
 }: {
 	still: boolean;
 	loaded: { current: number };
-	phase: { current: number };
+	phase: { current: number; direction?: number };
 }) {
 	const room = useTrip((s) => s.room);
 	const art = useLoader(T.TextureLoader, backgrounds[room]);
@@ -162,18 +155,19 @@ export default function Gallery({
 		if (!still) u.t.value += Math.min(dt, 0.1);
 		const t = u.t.value;
 		cursor.current.lerp(pointer, 1 - Math.exp(-dt * 3));
-		const [dx, dy] = approach[room];
+		const dx = -(phase.direction ?? 1),
+			dy = 0.12;
 		const s = 1 - T.MathUtils.smootherstep(phase.current, 0.12, 1);
 		const x = still ? 0 : 0.015 * Math.sin(t * 0.42) + cursor.current.x * 0.012;
 		const y = still ? 0 : 0.011 * Math.sin(t * 0.56) + cursor.current.y * 0.009;
 		const ratio = (camera.aspect * 9) / 16;
-		const zoom = 1.077 + 0.015 * Math.sin(t * 0.36) + s * 0.29;
+		const zoom = 1.077 + 0.015 * Math.sin(t * 0.36) + s * 0.21;
 		const w = Math.min(1, ratio) / zoom,
 			h = Math.min(1, 1 / ratio) / zoom;
 		u.extent.value.set(w, h);
 		const mid = 0.5 + (focus[room] - 0.5) * Math.min(1, (1 - w) * 1.42);
 		u.center.value.set(
-			T.MathUtils.clamp(mid + x + s * dx * 0.109, w / 2, 1 - w / 2),
+			T.MathUtils.clamp(mid + x + s * dx * 0.09, w / 2, 1 - w / 2),
 			0.5 + y + s * dy * 0.096,
 		);
 		camera.position.set(x * 18 + s * dx * 1.9, y * 17 + s * dy, 8 - s * 1.55);

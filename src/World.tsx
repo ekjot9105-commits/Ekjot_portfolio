@@ -111,6 +111,7 @@ function Rig({
 	progress: t,
 }: Props & { progress: { current: number } }) {
 	const gl = useThree((s) => s.gl);
+	const drift = useRef(new Vector3());
 	const offset = useRef([0, 0]);
 	useEffect(() => {
 		offset.current = [0, 0];
@@ -161,7 +162,7 @@ function Rig({
 		el.addEventListener("webglcontextlost", fail);
 		return () => el.removeEventListener("webglcontextlost", fail);
 	}, [gl, fail]);
-	useFrame(({ camera, clock, gl }, dt) => {
+	useFrame(({ camera, clock, gl, pointer }, dt) => {
 		if (location.search.includes("stats") && gl.info.render.frame % 30 === 0)
 			console.info(
 				"ridge",
@@ -204,11 +205,21 @@ function Rig({
 		camera.lookAt(
 			new Vector3(phone ? l * 0.015 : l, phone ? h - 7.4 * (1 - u) : h, d),
 		);
+		const hover = !still && !phone && place === "ridge";
+		drift.current.lerp(
+			new Vector3(
+				hover ? pointer.x * 0.022 : 0,
+				hover ? pointer.y * 0.016 : 0,
+				0,
+			),
+			1 - Math.exp(-dt * 4),
+		);
 		camera.rotateY(
-			offset.current[0] +
+			offset.current[0] -
+				(hover ? drift.current.x : 0) +
 				(still ? 0 : 0.005 * Math.sin(clock.elapsedTime * 0.6)),
 		);
-		camera.rotateX(offset.current[1]);
+		camera.rotateX(offset.current[1] + (hover ? drift.current.y : 0));
 	});
 	return null;
 }
