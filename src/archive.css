@@ -1,15 +1,15 @@
-﻿.exhibit,
+.exhibit,
 .archive .choices button {
 	border: 1px solid var(--line);
 	color: var(--gold);
 	padding: 9px 14px;
-	background: #061713b3;
+	background: #101928;
 	font-size: 16px;
 }
 .exhibit:hover,
 .archive .choices button[aria-pressed="true"],
 .archive .choices button:hover {
-	background: #ffdc97;
+	background: #ff855f;
 	color: #132321;
 }
 .archive {
@@ -19,8 +19,8 @@
 	overscroll-behavior: contain;
 	padding: 0 clamp(18px, 4vw, 36px) 25px;
 	background:
-		radial-gradient(ellipse at top right, #21433e, transparent 70%), #081b1b;
-	color: #fff2d7;
+		radial-gradient(ellipse at top right, #172537, transparent 70%), #070b13;
+	color: #eef4ff;
 	border: 1px solid var(--line);
 	box-shadow: 0 24px 88px #0009;
 }
@@ -40,7 +40,7 @@
 .archive .bar {
 	position: sticky;
 	top: 0;
-	background: #102b29;
+	background: #101923;
 	padding: 6px 12px;
 	margin: 0 0 22px;
 	border-bottom: 1px solid var(--line);
@@ -85,133 +85,78 @@
 	width: 100%;
 	margin: 10px 0 16px;
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-	main:not(.still) .signature {
-		pointer-events: auto;
-		width: fit-content;
-		padding-right: 0.14em;
-		transition:
-			transform 0.4s,
-			text-shadow 0.4s;
-	}
-	main:not(.still) .signature:hover {
-		transform: translateX(6px);
-		text-shadow: 0 0 35px #ffc16445;
-	}
-	main:not(.still) .signature:hover i {
-		background: linear-gradient(
-			105deg,
-			#ffca70 calc(var(--spot, 50%) - 65px),
-			#fffae9 var(--spot, 50%),
-			#ffb953 calc(var(--spot, 50%) + 65px)
-		);
-		background-clip: text;
-		color: transparent;
-	}
-	main:not(.still) .brand {
-		transition:
-			letter-spacing 0.35s,
-			text-shadow 0.35s;
-	}
-	main:not(.still) .brand:hover {
-		letter-spacing: 0.12em;
-		text-shadow: 0 0 14px #ffc45994;
-	}
-	main:not(.still) .archive[open] {
-		animation: unseal 0.32s ease-out;
-	}
+.orrery {
+	perspective: 950px;
+	display: grid;
+	place-items: center;
+	margin: 18px auto;
+	width: min(100%, 500px);
+	aspect-ratio: 1.54;
+	background: radial-gradient(ellipse, #fec06833, transparent 57%);
 }
-@keyframes unseal {
-	from {
-		opacity: 0;
-		transform: translateY(14px);
-	}
+.orbitPlane,
+.orbitTrack {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	transform-style: preserve-3d;
 }
-.shortcuts {
-	display: flex;
-	gap: 1.3em;
-	font-size: 16px;
-	margin-top: 8px;
-	color: #ffe5bc;
-}
-.shortcuts a,
-.stop {
-	border-bottom: 1px solid var(--line);
-}
-.stop {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-}
-.stop span {
-	font:
-		14px Georgia,
-		serif;
-	color: #ffedcf;
-}
-.guide {
-	position: absolute;
-	right: 5%;
-	top: 13%;
-	padding: 0;
-	filter: drop-shadow(0 3px 7px #001b1d99);
-}
-.guide:hover .lens,
-.guide:focus-visible .lens {
-	transform: translateX(-4px);
-	filter: drop-shadow(0 0 4px cyan);
-}
-.flying {
+.orbitPlane {
 	pointer-events: none;
-	visibility: hidden;
+	width: 92%;
+	height: auto;
+	position: relative;
+	transform: rotateX(53deg);
 }
-@media (prefers-reduced-motion: no-preference) {
-	main:not(.still) + .guide:not(.flying) svg {
-		animation: float 4s ease-in-out infinite;
-	}
-	@keyframes float {
-		50% {
-			transform: translateY(-6px);
-		}
-	}
+.orrery {
+	grid-template-rows: 100%;
+	grid-template-columns: 100%;
 }
-@media (max-width: 720px) {
-	.guide {
-		top: 68px;
-		right: 4%;
-	}
-	.guide svg {
-		width: 40px;
-	}
-	.controls {
-		flex-wrap: wrap;
-		gap: 5px;
-	}
-	.shortcuts {
-		font-size: 14px;
-	}
-	main:not(.inside):not(.crossing) .copy {
-		max-height: 72dvh;
-		pointer-events: auto;
-	}
+.orbitPlane:before {
+	content: "";
+	width: 7%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: #fff3cf;
+	box-shadow:
+		0 0 14px #ffa444,
+		0 0 50px #ff6d22;
+	transform: rotateX(-53deg);
 }
-@media (max-height: 520px) {
-	.guide {
-		display: none;
-	}
+.orbitTrack {
+	position: absolute;
+	border: 1px solid #90baff50;
+	border-radius: 50%;
+	pointer-events: none;
 }
-.route {
-	display: flex;
-	gap: 6px;
-	margin-top: 10px;
+.orbitTrack button {
+	pointer-events: auto;
+	position: absolute;
+	transform: translate(-50%, -50%) rotateX(-53deg);
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+	padding: 4px;
+	font: 11px monospace;
+	color: #d7edff;
+	text-shadow: 0 1px 5px #000;
 }
-.route span {
-	width: 22px;
-	height: 2px;
-	background: #ffffff50;
+.orbitTrack i {
+	width: clamp(16px, 4vw, 27px);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background-image:
+		radial-gradient(circle at 28% 25%, #fff9, transparent 28%, #020716cf 74%),
+		repeating-linear-gradient(12deg, transparent 0 3px, #1112 4px);
+	box-shadow: inset 0 0 2px #fff8;
 }
-.route .lit {
-	background: #ffce83;
-	box-shadow: 0 0 6px #ffd39177;
+.orbitTrack button:is(:hover, :focus-visible, [aria-current]) i {
+	outline: 1px solid coral;
+	outline-offset: 3px;
+	box-shadow: 0 0 15px #fe814d88;
 }
 
+.archive p {
+	white-space: normal;
+	text-transform: none;
+}

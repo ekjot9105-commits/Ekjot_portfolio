@@ -1,30 +1,3 @@
-import { test, expect } from "@playwright/test";
-for (const width of [1440, 390])
-	test("journey " + width, async ({ page }) => {
-		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-		await page.goto("/");
-		const enter = page.getByText("Enter station", { exact: false });
-		await expect(enter).toBeVisible();
-		await page.waitForTimeout(700);
-		await page.screenshot({ path: "test-results/ridge" + width + ".png" });
-		await page.keyboard.press("Enter");
-		await page.getByText("Skip crossing", { exact: false }).click();
-		await page.getByRole("button", { name: /Back to ridge/ }).click();
-		await enter.click();
-		await page.keyboard.press("Escape");
-		await enter.click();
-		await expect(page.getByRole("heading", { name: "Education" })).toBeVisible({
-			timeout: 17000,
-		});
-		await page.waitForTimeout(500);
-		await page.screenshot({ path: "test-results/end" + width + ".png" });
-		await page.getByRole("button", { name: /Back to ridge/ }).click();
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		await enter.click();
-		await expect(page.getByRole("heading", { name: "Education" })).toBeVisible({
-			timeout: 1500,
-		});
-	});
 test("no WebGL", async ({ page }) => {
 	await page.addInitScript(() => {
 		HTMLCanvasElement.prototype.getContext = () => null;
@@ -58,7 +31,8 @@ for (const width of [1440, 390])
 			"Certifications",
 			"Contact",
 		]) {
-			if (width === 390) await page.getByText("Menu", { exact: true }).click();
+			if (width === 390)
+				await page.getByText("Menu +", { exact: true }).click();
 			await page.locator("nav").getByText(title, { exact: true }).click();
 			await expect(
 				page.getByRole("heading", { name: title, exact: true }),
@@ -69,74 +43,14 @@ for (const width of [1440, 390])
 					.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
 			).toBeTruthy();
 		}
-		await expect(page.locator("footer a")).toHaveCount(4);
-		await page.locator('footer a[href="#ridge"]').click();
-		await expect(page.getByText(/Enter station/)).toBeVisible();
+		await expect(page.locator("footer a")).toHaveCount(3);
+		await page.locator('footer a[href="#origin"]').click();
+		await expect(page.getByText(/Begin expedition/)).toBeVisible();
 	});
-test("guided transitions, interruption and reduced motion", async ({
-	page,
-}) => {
-	await page.goto("/#education");
-	for (const chapter of [
-		"Projects",
-		"Skills",
-		"Experience",
-		"Certifications",
-		"Contact",
-	]) {
-		await page.locator(".steps .primary").click();
-		const skip = page.getByRole("button", { name: "Skip to " + chapter });
-		await expect(skip).toBeVisible();
-		if (chapter === "Skills") await page.keyboard.press("Escape");
-		else if (chapter !== "Projects") await skip.click();
-		await expect(
-			page.getByRole("heading", { name: chapter, exact: true }),
-		).toBeVisible({ timeout: 9000 });
-	}
-	await page.emulateMedia({ reducedMotion: "reduce" });
-	await page.locator('nav a[href="#education"]').click();
-	await page.locator(".steps .primary").click();
-	await expect(page.locator(".film")).toHaveCount(0);
-	await expect(
-		page.getByRole("heading", { name: "Projects", exact: true }),
-	).toBeVisible();
-});
-
-test("mobile vault renders moving frames and clears the stage", async ({
-	page,
-}) => {
-	const errors: string[] = [];
-	page.on("pageerror", (e) => errors.push(e.message));
-	page.on("console", (m) => {
-		if (/Shader Error|INVALID_OPERATION|VALIDATE_STATUS/.test(m.text()))
-			errors.push(m.text());
-	});
-	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto("/#experience");
-	await page.locator("canvas").waitFor();
-	await page.waitForTimeout(850);
-	await page.locator(".steps .primary").click();
-	const skip = page.getByRole("button", { name: "Skip to Certifications" });
-	await expect(skip).toBeInViewport();
-	const frame = () =>
-		page
-			.locator("canvas")
-			.evaluate((el: HTMLCanvasElement) => el.toDataURL("image/jpeg", 0.4));
-	await page.waitForTimeout(650);
-	const early = await frame();
-	await page.waitForTimeout(800);
-	expect((await frame()) !== early).toBe(true);
-	await skip.click();
-	await expect(page.locator(".film")).toHaveCount(0);
-	await expect(
-		page.getByRole("heading", { name: "Certifications", exact: true }),
-	).toBeVisible();
-	expect(errors).toEqual([]);
-});
 test("project exhibits and keyboard return", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/#projects");
-	for (const name of ["DRISHTI", "Lecture AI", "Lexora", "Station 07"]) {
+	for (const name of ["DRISHTI", "Lecture AI", "Lexora", "BEYOND"]) {
 		await page.locator(".tabs").getByText(name, { exact: true }).click();
 		await page.locator(".exhibit").click();
 		const d = page.getByRole("dialog");
@@ -153,7 +67,7 @@ test("project exhibits and keyboard return", async ({ page }) => {
 			await d.getByText("Payment").click();
 			await expect(d.getByText("45 days")).toBeVisible();
 		}
-		if (name === "Station 07") {
+		if (name === "BEYOND") {
 			await d.getByText("Phone").click();
 			await expect
 				.poll(() =>
@@ -165,11 +79,11 @@ test("project exhibits and keyboard return", async ({ page }) => {
 		await expect(page.locator(".exhibit")).toBeFocused();
 	}
 });
-test("ridge hover follows pointer and respects Motion off", async ({
+test("origin hover follows pointer and respects Motion off", async ({
 	page,
 }) => {
 	await page.goto("/");
-	await page.getByText(/Enter station/).waitFor();
+	await page.getByText(/Begin expedition/).waitFor();
 	const name = page.locator(".signature");
 	await name.hover();
 	await expect(name).not.toHaveCSS("transform", "none");
@@ -185,7 +99,7 @@ test("station map, service inquiry and sound controls", async ({ page }) => {
 	await expect(page.getByText("Hire me")).toBeInViewport();
 	const resume = await page.request.get("/Ekjot-Singh.pdf");
 	expect(resume.headers()["content-type"]).toContain("application/pdf");
-	await page.getByRole("button", { name: "EKO station map" }).click();
+	await page.getByRole("button", { name: "EKO flight log" }).click();
 	await page
 		.getByRole("dialog")
 		.getByText(/Contact/)
@@ -196,7 +110,77 @@ test("station map, service inquiry and sound controls", async ({ page }) => {
 		/Dashboard%20inquiry/,
 	);
 	await expect(page.locator("footer")).toBeInViewport();
-	await page.getByText("Wind off").click();
-	await page.getByText("Wind on").click();
-	await expect(page.getByText("Wind off")).toBeVisible();
+	await page.getByText("Audio off").click();
+	await page.getByText("Audio on").click();
+	await expect(page.getByText("Audio off")).toBeVisible();
+});
+import { test, expect } from "@playwright/test";
+for (const width of [390, 1440])
+	test("flight, skip and reduced motion " + width, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		const errors: string[] = [];
+		page.on("pageerror", (e) => errors.push(e.message));
+		await page.goto("/");
+		await page.waitForFunction(() =>
+			document.querySelector(".locator")?.textContent?.includes("Origin"),
+		);
+		await page.locator(".steps .primary").click();
+		await expect(page.locator(".flight")).toBeVisible();
+		await expect(page.locator("h1")).toHaveText("Education", {
+			timeout: 12000,
+		});
+		await page.locator(".steps .primary").click();
+		await page.keyboard.press("Escape");
+		await expect(page.locator("h1")).toHaveText("Projects");
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await page.locator(".steps .primary").click();
+		await expect(page.locator("h1")).toHaveText("Skills");
+		expect(errors).toEqual([]);
+	});
+test("gentle camera controls and cockpit exit", async ({ page }) => {
+	const errors: string[] = [];
+	page.on("pageerror", (e) => errors.push(e.message));
+	page.on("console", (m) => {
+		if (m.type() === "error") errors.push(m.text());
+	});
+	await page.goto("/#projects");
+	const enter = page.getByRole("button", { name: "Cockpit", exact: true });
+	await expect(enter).toBeVisible();
+	await page.mouse.move(1000, 350);
+	await expect(page.locator("#scan")).toBeVisible();
+	await page.mouse.down();
+	await page.mouse.move(1110, 360, { steps: 6 });
+	await page.mouse.up();
+	await page.mouse.wheel(0, -180);
+	await page.getByRole("button", { name: "Reset camera" }).click();
+	await enter.click();
+	await expect(page.getByText("Pilot view")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Dock", exact: true }),
+	).toHaveCount(0);
+	await page.keyboard.press("Escape");
+	await expect(enter).toBeVisible();
+	expect(errors).toEqual([]);
+});
+
+test("select Atlas on the miniature orbit map", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const errors: string[] = [];
+	page.on("console", (msg) => {
+		if (msg.text().includes("Shader Error")) errors.push(msg.text());
+	});
+	await page.goto("/");
+	await expect(page.locator(".locator")).toContainText("Origin", {
+		timeout: 12000,
+	});
+	await page.getByRole("button", { name: "EKO flight log" }).click();
+	await page.getByRole("button", { name: "Set course for Atlas" }).click();
+	await expect(page).toHaveURL(/#certifications$/);
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(page.locator(".flight")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(
+		page.getByRole("heading", { name: "Certifications" }),
+	).toBeVisible();
+	expect(errors).toEqual([]);
 });

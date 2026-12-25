@@ -1,4 +1,5 @@
-﻿import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
+import { sound } from "./telemetry";
 import { email, chapters, rooms } from "./content";
 export function Inquiry() {
 	const [service, choose] = useState(0),
@@ -74,6 +75,7 @@ export function Inquiry() {
 	);
 }
 export function Ambience() {
+	const timer = useRef(0);
 	const ref = useRef<AudioContext | null>(null);
 	const [active, set] = useState(false);
 	useEffect(() => {
@@ -86,6 +88,7 @@ export function Ambience() {
 		document.addEventListener("visibilitychange", pause);
 		return () => {
 			document.removeEventListener("visibilitychange", pause);
+			clearInterval(timer.current);
 			void ref.current?.close();
 		};
 	}, []);
@@ -113,12 +116,69 @@ export function Ambience() {
 					filter.frequency.value = 510;
 					gain.gain.value = 0.14;
 					gust.frequency.value = 0.085;
-					depth.gain.value = 220;
+					depth.gain.value = 72;
 					gust.connect(depth).connect(filter.frequency);
 					gust.start();
 					wind.buffer = buffer;
 					wind.loop = true;
-					wind.connect(filter).connect(gain).connect(ctx.destination);
+					const stereo = ctx.createStereoPanner();
+					wind
+						.connect(filter)
+						.connect(gain)
+						.connect(stereo)
+						.connect(ctx.destination);
+					const radio = ctx.createBufferSource(),
+						band = ctx.createBiquadFilter(),
+						level = ctx.createGain();
+					radio.buffer = buffer;
+					radio.loop = true;
+					band.type = "bandpass";
+					band.frequency.value = 1950;
+					band.Q.value = 3;
+					level.gain.value = 0;
+					radio.connect(band).connect(level).connect(stereo);
+					radio.start();
+					// Cabin resonance stays centered while exhaust moves across the stereo field.
+					const motor = ctx.createOscillator(),
+						rumble = ctx.createGain();
+					motor.frequency.value = 54;
+					rumble.gain.value = 0;
+					motor.connect(rumble).connect(ctx.destination);
+					motor.start();
+					const exhaust = ctx.createBufferSource(),
+						nozzle = ctx.createBiquadFilter(),
+						burn = ctx.createGain();
+					exhaust.buffer = buffer;
+					exhaust.loop = true;
+					nozzle.type = "bandpass";
+					nozzle.Q.value = 1.7;
+					burn.gain.value = 0;
+					exhaust.connect(nozzle).connect(burn).connect(stereo);
+					exhaust.start(0, 2.7);
+					let last = sound.signal;
+					timer.current = window.setInterval(() => {
+						if (ctx.state !== "running") return;
+						const now = ctx.currentTime;
+						const power = sound.power;
+						motor.frequency.setTargetAtTime(49 + power * 34, now, 0.24);
+						rumble.gain.setTargetAtTime(0.018 + power * 0.036, now, 0.19);
+						nozzle.frequency.setTargetAtTime(320 + power * 1140, now, 0.14);
+						burn.gain.setTargetAtTime(power * power * 0.18, now, 0.13);
+						stereo.pan.setTargetAtTime(sound.pan * 0.52, now, 0.23);
+						filter.frequency.setTargetAtTime(
+							230 + sound.power * 590,
+							now,
+							0.22,
+						);
+						gain.gain.setTargetAtTime(0.078 + sound.power * 0.13, now, 0.2);
+						if (last !== sound.signal) {
+							last = sound.signal;
+							band.frequency.setTargetAtTime(1420 + last * 148, now, 0.04);
+							level.gain.setTargetAtTime(0.085, now, 0.018);
+							level.gain.setTargetAtTime(0, now + 0.16, 0.08);
+						}
+					}, 100);
+
 					wind.start();
 				}
 				if (active) await ref.current.suspend();
@@ -126,67 +186,114 @@ export function Ambience() {
 				set(!active);
 			}}
 		>
-			Wind {active ? "on" : "off"}
+			Audio {active ? "on" : "off"}
 		</button>
 	);
 }
-export function Guide({ intro, room }: { intro: boolean; room: number }) {
-	const map = useRef<HTMLDialogElement>(null);
+export function Log({ room, fly }: { room: number; fly: (i: number) => void }) {
+	const dialog = useRef<HTMLDialogElement>(null);
+	const [visited, set] = useState<number>(() => {
+		try {
+			return Number(sessionStorage.getItem("beyond-log")) || 0;
+		} catch {
+			return 0;
+		}
+	});
+	useEffect(() => {
+		const next = visited | (1 << (room + 1));
+		if (next !== visited) {
+			set(next);
+			try {
+				sessionStorage.setItem("beyond-log", String(next));
+			} catch {
+				/* Private browsing */
+			}
+		}
+	}, [room, visited]);
+	const names = ["Origin", ...rooms];
+	const count = names.filter((_, i) => visited & (1 << i)).length;
 	return (
 		<>
 			<button
 				type="button"
-				className={intro ? "guide flying" : "guide"}
-				aria-label="EKO station map"
-				title="EKO · Station map"
-				onClick={() => map.current?.showModal()}
+				aria-label="EKO flight log"
+				className="log"
+				onClick={() => dialog.current?.showModal()}
 			>
-				<svg width="52" height="48" viewBox="0 0 60 54" aria-hidden="true">
-					<path
-						stroke="#dca363"
-						strokeWidth="3"
-						d="M30 15V6M14 31L6 39M46 31L54 39"
-					/>
-					<circle cx="30" cy="5" r="3" fill="#ffd88c" />
-					<rect x="6" y="20" width="48" height="15" rx="6" fill="#e37337" />
-					<rect x="13" y="11" width="34" height="33" rx="13" fill="#f4dfb4" />
-					<rect x="15" y="16" width="30" height="20" rx="10" fill="#172a30" />
-					<g className="lens">
-						<circle cx="30" cy="26" r="8" fill="#38898e" />
-						<circle cx="30" cy="26" r="5" fill="#aaffef" />
-						<circle cx="32" cy="24" r="2" fill="white" />
-					</g>
-					<path fill="#ffb655" d="M24 45h12l-6 8z" />
-				</svg>
+				◉ Map {count}/7
 			</button>
-			<dialog className="archive" ref={map} aria-label="Station map">
+			<dialog className="archive" ref={dialog} aria-label="Flight log">
 				<div className="bar">
-					<strong>EKO · Station 07</strong>
-					<button type="button" onClick={() => map.current?.close()}>
+					EKO　/　NAVIGATION
+					<button type="button" onClick={() => dialog.current?.close()}>
 						Close ×
 					</button>
 				</div>
-				<h2>Choose a destination</h2>
-				{chapters.map((n, i) => (
-					<a
-						className="stop"
+				<h2>{count === 7 ? "Expedition complete" : "Flight log"}</h2>
+				<p>
+					Select a planet to fly there. Move the pointer to steer. Press Escape
+					to skip.
+				</p>
+				<nav className="orrery" aria-label="Orbit map">
+					<div className="orbitPlane">
+						{names.map((name, i) => {
+							const angle = [3.4, 0.64, 4.7, 2.53, 5.66, 1.31, 3.62][i];
+							const radius = 12 + i * 5.9;
+							return (
+								<div
+									key={name}
+									className="orbitTrack"
+									style={{ width: radius * 2 + "%" }}
+								>
+									<button
+										type="button"
+										aria-label={"Set course for " + name}
+										aria-current={room + 1 === i ? "location" : undefined}
+										style={{
+											left: 50 + 50 * Math.cos(angle) + "%",
+											top: 50 + 50 * Math.sin(angle) + "%",
+										}}
+										onClick={() => {
+											dialog.current?.close();
+											if (i !== room + 1) fly(i - 1);
+										}}
+									>
+										<i
+											style={{
+												backgroundColor: [
+													"#42a6ff",
+													"#efd7a8",
+													"#fa764d",
+													"#ffbb49",
+													"#75e6fa",
+													"#ae8aff",
+													"#ffa189",
+												][i],
+											}}
+										/>
+										{name}
+									</button>
+								</div>
+							);
+						})}
+					</div>
+				</nav>
+				{names.map((n, i) => (
+					<button
+						className="logrow"
 						key={n}
-						href={"#" + n.toLowerCase()}
-						onClick={() => map.current?.close()}
-						aria-current={room === i ? "page" : undefined}
+						type="button"
+						onClick={() => {
+							dialog.current?.close();
+							if (i !== room + 1) fly(i - 1);
+						}}
 					>
-						0{i + 1}　{n}
-						<span>{rooms[i]}</span>
-					</a>
+						<span>
+							{visited & (1 << i) ? "●" : "○"}　{n}
+						</span>
+						{i ? chapters[i - 1] : "Home"}
+					</button>
 				))}
-				<a
-					className="stop"
-					href="./Ekjot-Singh.pdf"
-					target="_blank"
-					rel="noreferrer"
-				>
-					Résumé ↗
-				</a>
 			</dialog>
 		</>
 	);
