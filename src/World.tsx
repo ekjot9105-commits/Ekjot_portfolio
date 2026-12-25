@@ -33,14 +33,20 @@ function Terrain({ still }: { still: boolean }) {
 			uv.setY(
 				i,
 				v > 0
-					? 0.62 + 0.38 * Math.tanh(5.3 * v)
-					: 0.62 + 0.62 * Math.tanh(3.5 * v),
+					? 0.57 + 0.43 * Math.tanh(5.3 * v)
+					: 0.57 + 0.57 * Math.tanh(3.5 * v),
 			);
 		}
 		return g;
 	}, []);
-	const scene = useMemo(landscape, []);
+	const [stone, trees] = useLoader(TextureLoader, [
+		"/stone.webp",
+		"/trees.webp",
+	]);
+	stone.colorSpace = trees.colorSpace = SRGBColorSpace;
+	const scene = useMemo(() => landscape(stone, trees), [stone, trees]);
 	useFrame(({ clock }) => {
+		scene.haze.position.x = still ? 0 : Math.sin(clock.elapsedTime * 0.042) * 9;
 		scene.wind.value = still ? 0 : clock.elapsedTime * 1.7;
 		scene.dish.rotation.y = still
 			? 0
@@ -49,7 +55,7 @@ function Terrain({ still }: { still: boolean }) {
 	});
 	return (
 		<>
-			<mesh rotation-y={1.88} geometry={dome}>
+			<mesh rotation-y={1.99} geometry={dome}>
 				<meshBasicMaterial map={sky} side={BackSide} fog={false} />
 			</mesh>
 			<hemisphereLight intensity={1.45} color="#ffefdf" groundColor="#779bad" />
@@ -69,7 +75,7 @@ function Terrain({ still }: { still: boolean }) {
 				color="#ffcf95"
 			/>
 			<primitive object={target} />
-			<fog attach="fog" args={["#bbc9ca", 23, 295]} />
+			<fog attach="fog" args={["#517384", 36, 320]} />
 			<primitive object={scene.group} />
 		</>
 	);

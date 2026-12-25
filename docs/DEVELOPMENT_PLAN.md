@@ -1,6 +1,6 @@
 ﻿# The Last Signal — Development plan
 
-**Owner** Ekjot Singh · **Status** Phase 2 exterior implemented · **Target** An interactive 3D portfolio that a freelance client or ML recruiter can use immediately.
+**Owner** Ekjot Singh · **Status** Phase 2.5 environment implemented · **Target** An interactive 3D portfolio that a freelance client or ML recruiter can use immediately.
 
 ## The experience
 
@@ -64,6 +64,12 @@ Work in order. Check a box only after verifying it. For every phase, record the 
 - [x] Record initial network transfer, draw calls, triangles, frame times and GPU memory indicators before adding postprocessing.
 
 **Pass when** The station is recognizable from two distinct camera angles, foreground and distant objects show real parallax, and key actions stay legible on portrait and landscape screens.
+
+## Phase 2.5 — Environmental realism
+
+- [x] Replace repeated rock forms with continuous granite cliffs.
+- [x] Add fir and pine clusters, grasses, wildflowers and distant forests.
+- [x] Inspect the mist, mountain layers and landing at the ridge and mid-crossing. Verify portrait layout.
 
 ## Phase 3 — Direct the crossing
 

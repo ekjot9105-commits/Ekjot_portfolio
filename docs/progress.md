@@ -11,3 +11,11 @@ Still to verify on real hardware: touch feel, performance and camera motion. Pri
 Branch phase/02-ridge. See [arrival](views/ridge.png) and [crossing](views/bridge.png). A generated 2.37 MB alpine panorama on a sky dome supplies distant peaks. Three procedural ridge layers, terrain outcrops, vegetation, bridge and observatory are real geometry. Procedural instancing replaces the planned GLB export. Shadows are baked into a static shadow map at first render. The moving dish and wind do not recast them.
 
 Production build, unit test and three Chrome tests passed including 1440×900 and 390×844 emulation. During development at 920×575 the ridge reported 15–16 calls, about 372k triangles, six textures and sampled frame intervals around 16–17 ms via ?stats. Approximate compressed production payload 2.7 MB including the sky. Physical mobile performance remains untested. Foreground rock and tree silhouettes still need refinement for photorealism.
+
+## Phase 2.5 — Environmental realism
+
+Branch phase/02-5-environment. [Ridge](views/ridge.png) · [Crossing](views/bridge.png) · [Portrait](views/portrait.png)
+
+Replaced stacked rocks with continuous, displaced cliff meshes, layered granite, planted slopes, small grasses, wildflowers and forested spurs. Both stone.webp and trees.webp were generated for this scene and WebP encoded. Fir and pine silhouettes use intersecting textured planes. Mist uses drifting sprites. Distant snowy peaks still use the Phase 2 dome. Static shadows do not recast with wind.
+
+Production build, navigation unit test, Chrome at 1440×900 and 390×844 and disabled WebGL passed. Approximate initial compressed assets 4.35 MB. A 1024×640 headless sample reported about 495k triangles, 43–46 calls and 9 textures. Physical mobile performance remains unknown. Existing four style warnings and the large Three.js chunk advisory remain. Phase 3 has not started.
