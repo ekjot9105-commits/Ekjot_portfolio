@@ -192,3 +192,24 @@ These are targets, not measured results. If the budget is missed, cap device pix
 ## First session finish line
 
 A browser opens on a simple mountain, bridge and station. Pressing Enter moves the camera to the doorway. Skip, Back and Contact work. Reloading the page returns a usable view. Commit this small version before spending time on materials, robot details or atmospheric effects.
+
+## Portfolio review · December 25, 2026
+
+The original checklists are planning notes. This review accounts for the later decision to use six unobstructed chapter views. Keep the chapter links, skippable journey and lightweight reading mode. Retire the desk, workbench and radio controls from the release requirements.
+
+| Phase | Current assessment | Remaining work |
+| --- | --- | --- |
+| 1, 2 and 2.5 | Core ridge, controls and terrain implemented | Measure on real hardware during release testing. |
+| 3 | Crossing works | Repeat ten crossings, check memory and frame time, interrupt loading and rotate a phone. |
+| 4 | EKO has not been built | Optional after launch. Test a small guide only if it helps people find work. |
+| 5 | Six linked chapters replace the original hub | Test keyboard focus and history. The interiors use layered artwork with WebGL effects. Full 3D rooms are a separate scope decision. |
+| 6 | Project summaries, limitations and FLN links are present | Lead with a privacy-safe DRISHTI recording. Add a real Lecture AI retrieval example, a Lexora comparison and a responsive design case study. Review a public résumé before publishing it. |
+| 7 | Email and social links work as navigation | Add direct work and inquiry actions on the ridge, a relevant inquiry link in each case study and copy-email feedback. |
+| 8 | Visual atmosphere implemented | Keep sound optional. Tune mobile effects against measurements. |
+| 9 | Build and Chrome checks exist | Verify an independent checkout, accessibility, physical phones, browser coverage, performance, links, asset rights, metadata and preview deployment. |
+
+### Recommended order
+
+1. Show the product first. Let someone see a flagged event, inspect its timeline and view a report before reading the stack. Label recorded examples clearly.
+2. Give clients a short route. Pair each service with a deliverable, an example and an email action. Keep Enter Station for visitors who want the tour.
+3. Test the release before more visual work. Use the performance targets above. Check the mobile project panel for clipped actions and make the next step easy to discover.
