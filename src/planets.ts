@@ -25,6 +25,7 @@ export function planet(i: number, maps: T.Texture[]) {
 		cloud: { value: maps[2] },
 		moon: { value: maps[3] },
 		kind: { value: i },
+		occluder: { value: new T.Vector3() },
 		t: { value: 0 },
 		hue: { value: new T.Color(colors[i]) },
 	};
@@ -39,7 +40,7 @@ export function planet(i: number, maps: T.Texture[]) {
  varying vec3 N,V; varying vec2 st;
  uniform sampler2D day,night,cloud,moon;
  uniform float kind,t;
- uniform vec3 hue;
+ uniform vec3 hue,occluder;
  void main(){
  vec3 n=normalize(N),v=normalize(V),sun=normalize(vec3(-.78,.53,-.43));
  float d=dot(n,sun),edge=pow(1.-max(0.,dot(n,v)),3.);
@@ -63,6 +64,9 @@ export function planet(i: number, maps: T.Texture[]) {
  }
  col+=hue*(edge*1.65+pow(edge,.45)*.17)*smoothstep(-.36,.56,d);
  col+=vec3(.98,.44,.15)*exp(-abs(d)*19.)*.072;
+ vec3 delta=occluder-n;
+ float penumbra=length(delta-sun*dot(delta,sun));
+ if(kind!=3. && dot(delta,sun)>0.)col*=.18+.82*smoothstep(.068,.16,penumbra);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`,
@@ -80,7 +84,7 @@ export function planet(i: number, maps: T.Texture[]) {
 			side: T.BackSide,
 			blending: T.AdditiveBlending,
 			fragmentShader: `
- varying vec3 N,V; uniform vec3 hue;uniform float kind;
+ varying vec3 N,V; uniform vec3 hue,occluder;uniform float kind;
  void main(){vec3 n=normalize(N);float l=dot(n,normalize(vec3(-.78,.53,-.43)));
  float a=pow(max(0.,1.-abs(dot(n,normalize(V)))*2.65),3.);
  gl_FragColor=vec4(hue,a*(kind==3.?1.:smoothstep(-.27,.85,l)));}
@@ -98,7 +102,7 @@ export function planet(i: number, maps: T.Texture[]) {
 				depthWrite: false,
 				uniforms: { r: { value: r }, hue: uniforms.hue },
 				vertexShader: `varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-				fragmentShader: `varying vec3 p;uniform float r;uniform vec3 hue;
+				fragmentShader: `varying vec3 p;uniform float r;uniform vec3 hue,occluder;
  void main(){float d=length(p)/r;float f=.48+.2*sin(d*78.)+.15*sin(d*389.)+.11*cos(d*1100.);
  gl_FragColor=vec4(mix(hue,vec3(1.),.44),f*smoothstep(1.22,1.45,d)*(1.-smoothstep(1.86,2.04,d))*smoothstep(.008,.026,abs(d-1.78)));}`,
 			}),
@@ -107,5 +111,16 @@ export function planet(i: number, maps: T.Texture[]) {
 		rings.rotateOnWorldAxis(new T.Vector3(0, 0, 1), i === 5 ? 0.55 : -0.34);
 		body.add(rings);
 	}
-	return { body, uniforms };
+	const satellite = new T.Mesh(
+		new T.SphereGeometry(r * 0.116, 36, 24),
+		new T.MeshStandardMaterial({
+			map: maps[3],
+			bumpMap: maps[3],
+			bumpScale: 0.04,
+			roughness: 0.94,
+		}),
+	);
+	satellite.visible = i !== 3;
+	body.add(satellite);
+	return { body, uniforms, satellite, r };
 }

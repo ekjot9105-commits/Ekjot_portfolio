@@ -266,7 +266,55 @@ export function craft() {
 		core.position.set(x, 0, 2.045);
 		ship.add(core);
 	}
-	ship.add(finish());
+	for (const sign of [-1, 1]) {
+		for (let i = 0; i < 20; i++) {
+			const a = (i * tau) / 20;
+			tube(
+				sign * 0.8 + 0.26 * Math.cos(a),
+				0.26 * Math.sin(a),
+				2.04,
+				0.012,
+				0.036,
+				i % 2 ? ivory : copper,
+			);
+		}
+		for (let j = 0; j < 9; j++)
+			box(
+				sign * (1.49 + j * 0.055),
+				0.077,
+				0.98 + j * 0.055,
+				0.031,
+				0.012,
+				0.16,
+				iron,
+			);
+	}
+	const skin = finish();
+	skin.material.onBeforeCompile = (shader) => {
+		shader.vertexShader =
+			"varying vec3 plating;\n" +
+			shader.vertexShader.replace(
+				"#include <begin_vertex>",
+				"#include <begin_vertex>\nplating=position;",
+			);
+		shader.fragmentShader =
+			"varying vec3 plating;\n" +
+			shader.fragmentShader.replace(
+				"#include <roughnessmap_fragment>",
+				`
+ #include <roughnessmap_fragment>
+ vec2 panel=plating.xz+plating.y*vec2(.34,.67);
+ vec2 tile=fract(panel*vec2(5.,3.));
+ vec2 dist=min(tile,1.-tile);
+ float seam=1.-smoothstep(.002,.014,min(dist.x,dist.y));
+ float grit=fract(sin(dot(floor(panel*vec2(489.,84.)),vec2(34.1,93.7)))*3212.);
+ float heat=smoothstep(1.16,2.02,plating.z);
+ roughnessFactor=.31+.28*grit+.19*seam+.13*heat;
+ diffuseColor.rgb*=vec3(1.,1.-heat*.17,1.-heat*.29)*(.86+.16*grit-.33*seam);
+ `,
+			);
+	};
+	ship.add(skin);
 	return ship;
 }
 export function facility(id: number) {
