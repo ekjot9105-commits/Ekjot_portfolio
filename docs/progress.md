@@ -39,3 +39,20 @@ Enter station follows the bridge to two sliding panels and the valley reveal. Ne
 The six locations use original generated scenic backgrounds, real-time foreground geometry, per-room light colors and particles. The doorway uses a valley texture and a light dissolve at the threshold. These are staged compositions, not freely navigable buildings. The five new WebP backgrounds load by destination with next-chapter preloading.
 
 Browser verification covered a guided run, skipping, keyboard interruption, reduced motion, direct links and the no-WebGL fallback. The walkthrough is a silent Chrome recording. Physical mobile performance has not been measured.
+
+## Unobstructed chapters
+
+[Watch the updated 40-second tour](Station07-tour.mp4)
+
+Removed the foreground furniture and instruments from all six views. The ridge retains its 3D landscape. Inside the station, scenic artwork supplies the architecture and terrain. Animated shaders provide streams, reflected light, mist, sparks, stars and beacons. The camera moves through particles and a flock of birds above the valley and lake.
+
+Next and Previous play a 3.35-second reveal. Header links, history changes between locations and returns to the ridge use a shorter 1.08-second blend. A captured outgoing frame stays visible while the destination loads. Skip and Escape end a guided reveal. Reduced motion and lightweight mode bypass the transitions.
+
+The production build, navigation test and seven Chrome tests passed. Checked the guided recording and sampled the rendered header transition in Chrome. Mobile checks used emulation.
+
+## The signal between chapters
+
+The bridge opens into valley mist. A rotating star chart reveals the observatory. Sparks travel across the forge, leaves blow through the campus and loose pages turn through the library arch. The signal opens along the lake horizon at sunset. Use Next or Previous for the complete sequence. The menu uses the shorter version without flying foreground elements.
+
+The approach now has upward-facing mountain surfaces, denser rock geometry, broken snow lines and atmospheric shading. The chapter landscapes use a local contrast adjustment around the ridges. The full tour remains skippable.
+
