@@ -1,3 +1,4 @@
+import { Passage } from "./Passage";
 import Gallery from "./Gallery";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef } from "react";
@@ -212,11 +213,14 @@ function Rig({
 	return null;
 }
 export default function World(props: Props) {
-	const progress = useRef(0);
+	const progress = useRef(0),
+		loaded = useRef(-1),
+		phase = useRef(1);
 	const inside = useTrip((s) => s.place === "station");
 	if (!supported) throw Error();
 	return (
 		<Canvas
+			gl={{ preserveDrawingBuffer: true }}
 			shadows="percentage"
 			dpr={[1, 1.5]}
 			camera={{ near: 0.06, far: 500 }}
@@ -231,9 +235,10 @@ export default function World(props: Props) {
 			</group>
 			{inside && (
 				<Suspense fallback={null}>
-					<Gallery still={props.still} />
+					<Gallery still={props.still} loaded={loaded} phase={phase} />
 				</Suspense>
 			)}
+			<Passage still={props.still} loaded={loaded} phase={phase} />
 			<Rig progress={progress} {...props} />
 		</Canvas>
 	);
