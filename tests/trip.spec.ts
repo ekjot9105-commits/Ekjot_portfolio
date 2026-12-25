@@ -101,3 +101,35 @@ test("guided transitions, interruption and reduced motion", async ({
 		page.getByRole("heading", { name: "Projects", exact: true }),
 	).toBeVisible();
 });
+
+test("mobile vault renders moving frames and clears the stage", async ({
+	page,
+}) => {
+	const errors: string[] = [];
+	page.on("pageerror", (e) => errors.push(e.message));
+	page.on("console", (m) => {
+		if (/Shader Error|INVALID_OPERATION|VALIDATE_STATUS/.test(m.text()))
+			errors.push(m.text());
+	});
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/#experience");
+	await page.locator("canvas").waitFor();
+	await page.waitForTimeout(850);
+	await page.locator(".steps .primary").click();
+	const skip = page.getByRole("button", { name: "Skip to Certifications" });
+	await expect(skip).toBeInViewport();
+	const frame = () =>
+		page
+			.locator("canvas")
+			.evaluate((el: HTMLCanvasElement) => el.toDataURL("image/jpeg", 0.4));
+	await page.waitForTimeout(650);
+	const early = await frame();
+	await page.waitForTimeout(800);
+	expect((await frame()) !== early).toBe(true);
+	await skip.click();
+	await expect(page.locator(".film")).toHaveCount(0);
+	await expect(
+		page.getByRole("heading", { name: "Certifications", exact: true }),
+	).toBeVisible();
+	expect(errors).toEqual([]);
+});
