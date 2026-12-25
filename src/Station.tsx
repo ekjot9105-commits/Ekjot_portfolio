@@ -1,4 +1,4 @@
-﻿import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { email, chapters, rooms } from "./content";
 export function Inquiry() {
 	const [service, choose] = useState(0),
@@ -126,67 +126,70 @@ export function Ambience() {
 				set(!active);
 			}}
 		>
-			Wind {active ? "on" : "off"}
+			Audio {active ? "on" : "off"}
 		</button>
 	);
 }
-export function Guide({ intro, room }: { intro: boolean; room: number }) {
-	const map = useRef<HTMLDialogElement>(null);
+export function Log({ room, fly }: { room: number; fly: (i: number) => void }) {
+	const dialog = useRef<HTMLDialogElement>(null);
+	const [visited, set] = useState<number>(() => {
+		try {
+			return Number(sessionStorage.getItem("beyond-log")) || 0;
+		} catch {
+			return 0;
+		}
+	});
+	useEffect(() => {
+		const next = visited | (1 << (room + 1));
+		if (next !== visited) {
+			set(next);
+			try {
+				sessionStorage.setItem("beyond-log", String(next));
+			} catch {
+				/* Private browsing */
+			}
+		}
+	}, [room, visited]);
+	const names = ["Origin", ...rooms];
+	const count = names.filter((_, i) => visited & (1 << i)).length;
 	return (
 		<>
 			<button
 				type="button"
-				className={intro ? "guide flying" : "guide"}
-				aria-label="EKO station map"
-				title="EKO · Station map"
-				onClick={() => map.current?.showModal()}
+				aria-label="EKO flight log"
+				className="log"
+				onClick={() => dialog.current?.showModal()}
 			>
-				<svg width="52" height="48" viewBox="0 0 60 54" aria-hidden="true">
-					<path
-						stroke="#dca363"
-						strokeWidth="3"
-						d="M30 15V6M14 31L6 39M46 31L54 39"
-					/>
-					<circle cx="30" cy="5" r="3" fill="#ffd88c" />
-					<rect x="6" y="20" width="48" height="15" rx="6" fill="#e37337" />
-					<rect x="13" y="11" width="34" height="33" rx="13" fill="#f4dfb4" />
-					<rect x="15" y="16" width="30" height="20" rx="10" fill="#172a30" />
-					<g className="lens">
-						<circle cx="30" cy="26" r="8" fill="#38898e" />
-						<circle cx="30" cy="26" r="5" fill="#aaffef" />
-						<circle cx="32" cy="24" r="2" fill="white" />
-					</g>
-					<path fill="#ffb655" d="M24 45h12l-6 8z" />
-				</svg>
+				◉ EKO {count}/7
 			</button>
-			<dialog className="archive" ref={map} aria-label="Station map">
+			<dialog className="archive" ref={dialog} aria-label="Flight log">
 				<div className="bar">
-					<strong>EKO · Station 07</strong>
-					<button type="button" onClick={() => map.current?.close()}>
+					EKO　/　NAVIGATION
+					<button type="button" onClick={() => dialog.current?.close()}>
 						Close ×
 					</button>
 				</div>
-				<h2>Choose a destination</h2>
-				{chapters.map((n, i) => (
-					<a
-						className="stop"
+				<h2>{count === 7 ? "Expedition complete" : "Flight log"}</h2>
+				<p>
+					Choose an orbit. Move the pointer during flight to steer the ship.
+					Press Escape to skip.
+				</p>
+				{names.map((n, i) => (
+					<button
+						className="logrow"
 						key={n}
-						href={"#" + n.toLowerCase()}
-						onClick={() => map.current?.close()}
-						aria-current={room === i ? "page" : undefined}
+						type="button"
+						onClick={() => {
+							dialog.current?.close();
+							if (i !== room + 1) fly(i - 1);
+						}}
 					>
-						0{i + 1}　{n}
-						<span>{rooms[i]}</span>
-					</a>
+						<span>
+							{visited & (1 << i) ? "●" : "○"}　{n}
+						</span>
+						{i ? chapters[i - 1] : "Home"}
+					</button>
 				))}
-				<a
-					className="stop"
-					href="./Ekjot-Singh.pdf"
-					target="_blank"
-					rel="noreferrer"
-				>
-					Résumé ↗
-				</a>
 			</dialog>
 		</>
 	);

@@ -1,4 +1,4 @@
-﻿export const chapters = [
+export const chapters = [
 	"Education",
 	"Projects",
 	"Skills",
@@ -6,14 +6,7 @@
 	"Certifications",
 	"Contact",
 ];
-export const rooms = [
-	"Valley study",
-	"Night observatory",
-	"Waterwheel forge",
-	"Cedar campus",
-	"Summit library",
-	"Lakeside relay",
-];
+export const rooms = ["Genesis","Kepler","Helios","Titan","Atlas","Voyager"];
 export const github = "https://github.com/ekjot9105-commits";
 export const linkedin = "https://www.linkedin.com/in/ekjot-singh-088814374/";
 export const email = "ekjot2727@gmail.com";
@@ -59,16 +52,16 @@ export const projects = [
 	},
 	{
 		slug: "station",
-		name: "Station 07",
+		name: "BEYOND",
 		title: "A portfolio you can explore",
 		repo: "Ekjot_portfolio",
 		tools: "React · TypeScript · Three.js · WebGL",
 		summary:
 			"I designed and built this site for two kinds of visitors. You can follow the signal into the mountains or jump straight to a project from the header.",
 		detail:
-			"I modelled the suspension bridge and station with procedural geometry, reused meshes across the landscape and built a camera route between exhibits. Each chapter has a direct link and a lightweight reading view.",
+			"I built a spacecraft, rotating research facilities and a continuous camera route in Three.js. I used instancing for debris and shaders for atmospheric lighting. Each chapter has a direct link and a lightweight reading view.",
 		limit:
-			"The distant mountain panorama is generated artwork. The nearer ridges, bridge and station move in perspective as the camera travels.",
+			"The distances are compressed for navigation. A lightweight mode keeps the same content available without WebGL.",
 	},
 ];
 export const pulls = [

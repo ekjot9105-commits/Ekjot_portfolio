@@ -1,7 +1,7 @@
-﻿import { useRef, useState } from "react";
-import ridge from "../docs/views/ridge.png";
-import vault from "../docs/views/cut4.png";
-import mobile from "../docs/views/mobile.png";
+import { useRef, useState } from "react";
+import ridge from "../docs/beyond/origin.jpg";
+import vault from "../docs/beyond/transit.jpg";
+import mobile from "../docs/beyond/phone.jpg";
 import { projects, github, email } from "./content";
 import "./archive.css";
 
@@ -161,16 +161,16 @@ function Studio() {
 	const [i, set] = useState(0);
 	const shots = [ridge, vault, mobile];
 	const notes = [
-		"The bridge leads the eye to the station. The header lets recruiters bypass the crossing.",
-		"A moving bank of mountain mist carries the view from campus to the library. Backtracking reverses the journey.",
-		"On a narrow screen the project moves below the telescope. The details scroll independently.",
+		"Earth frames the spacecraft. Visitors can launch the journey or open the project index directly.",
+		"The camera pulls back to track the ship between orbits. Each destination stays in the same 3D scene.",
+		"On a narrow screen the project moves below the station. The details scroll independently.",
 	];
 	return (
 		<>
 			<small>Design study · Browser captures</small>
 			<h2>One journey, two ways in</h2>
 			<div className="choices">
-				{["Ridge", "Passage", "Phone"].map((n, j) => (
+				{["Origin", "Transit", "Phone"].map((n, j) => (
 					<button
 						type="button"
 						key={n}

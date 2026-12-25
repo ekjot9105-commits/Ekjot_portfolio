@@ -1,4 +1,4 @@
-import { Inquiry, Guide, Ambience } from "./Station";
+import { Log, Inquiry, Ambience } from "./Station";
 import {
 	Component,
 	lazy,
@@ -8,7 +8,7 @@ import {
 	type ReactNode,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { go, useTrip, travel, settle } from "./navigation";
+import { useTrip, travel, settle } from "./navigation";
 import {
 	chapters,
 	rooms,
@@ -16,7 +16,6 @@ import {
 	pulls,
 	skills,
 	github,
-	email,
 	linkedin,
 } from "./content";
 import "./style.css";
@@ -35,7 +34,7 @@ class Guard extends Component<{ children: ReactNode; fail: () => void }> {
 	}
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const url = (i: number) => "#" + (chapters[i]?.toLowerCase() ?? "ridge");
+const url = (i: number) => "#" + (chapters[i]?.toLowerCase() ?? "origin");
 function Chapter({ room, project }: { room: number; project: number }) {
 	const [skill, select] = useState(0);
 	const p = projects[project];
@@ -173,35 +172,43 @@ function Chapter({ room, project }: { room: number; project: number }) {
 	}
 }
 function App() {
-	const { place, room, project, intro } = useTrip();
-	const [lite, setLite] = useState(false),
+	const { room, project, intro } = useTrip();
+	const [menu, setMenu] = useState(false),
+		[lite, setLite] = useState(false),
 		[ready, setReady] = useState(false),
-		[still, setStill] = useState(reduced.matches),
-		[menu, setMenu] = useState(false);
-	const moving = place === "crossing",
-		inside = place === "station";
+		[still, setStill] = useState(reduced.matches);
+	const home = room < 0,
+		destinations = ["Origin", ...rooms],
+		label = destinations[room + 1];
+	function fallback() {
+		settle();
+		setLite(true);
+	}
+	function fly(i: number) {
+		setMenu(false);
+		if (still || lite || !ready) location.hash = url(i);
+		else travel(url(i));
+	}
 	useEffect(() => {
-		function key(e: KeyboardEvent) {
-			if (document.querySelector("dialog[open]")) return;
+		const key = (e: KeyboardEvent) => {
+			if (document.querySelector("dialog[open]") || e.defaultPrevented) return;
 			if (e.key === "Escape") {
 				if (menu) setMenu(false);
 				else if (intro) settle();
-				else go("back");
+				else location.hash = "#origin";
 			}
-			if (
-				e.key === "Enter" &&
-				e.target === document.body &&
-				!e.repeat &&
-				place === "ridge"
-			)
-				go("enter", still || lite || !ready);
-		}
+			if (e.target !== document.body || menu || e.repeat) return;
+			if (intro) {
+				if (e.key === "Enter") settle();
+				return;
+			}
+			if (e.key === "ArrowRight" || e.key === "Enter")
+				fly(room === 5 ? -1 : room + 1);
+			if (e.key === "ArrowLeft" && !home) fly(room - 1);
+		};
 		function change() {
 			setStill(reduced.matches);
-			if (reduced.matches) {
-				settle();
-				if (moving) go("skip");
-			}
+			if (reduced.matches) settle();
 		}
 		window.addEventListener("keydown", key);
 		reduced.addEventListener("change", change);
@@ -209,12 +216,7 @@ function App() {
 			window.removeEventListener("keydown", key);
 			reduced.removeEventListener("change", change);
 		};
-	}, [menu, place, still, lite, ready, intro, moving]);
-	function fallback() {
-		settle();
-		setLite(true);
-		if (moving) go("skip");
-	}
+	});
 	return (
 		<>
 			{!lite && (
@@ -226,210 +228,177 @@ function App() {
 			)}
 			<main
 				className={[
-					moving ? "moving crossing" : "",
-					intro ? "passage" : "",
-					inside ? "inside" : "",
+					home ? "home" : "inside",
 					lite ? "lite" : "",
 					still ? "still" : "",
+					intro ? "transit" : "",
 				].join(" ")}
 			>
-				{intro && (
-					<div className={"film scene" + room} key={room}>
+				{intro ? (
+					<div className="flight">
 						<div>
-							<small>Station 07???0{room + 1} / 06</small>
-							<strong>{rooms[room]}</strong>
-							<div className="route">
-								{rooms.map((n, i) => (
-									<span key={n} className={i <= room ? "lit" : ""} />
-								))}
-							</div>
+							<small>MOVE TO STEER　/　0{room + 1}</small>
+							<strong>{label}</strong>
+							<div className="track" />
 						</div>
 						<button type="button" onClick={settle}>
-							Skip to {chapters[room]} →
+							Skip to {home ? "Origin" : chapters[room]} →
 						</button>
 					</div>
-				)}
-				<header>
-					<button
-						type="button"
-						className="brand"
-						onClick={() => {
-							setMenu(false);
-							go("reset");
-						}}
-					>
-						◉　Ekjot Singh
-					</button>
-					<button
-						className="menu"
-						type="button"
-						aria-expanded={menu}
-						onClick={() => setMenu(!menu)}
-					>
-						{menu ? "Close" : "Menu"}
-					</button>
-					<nav className={menu ? "open" : ""}>
-						{chapters.map((name, i) => (
-							<a
-								href={url(i)}
-								key={name}
-								aria-current={room === i ? "page" : undefined}
-								onClick={() => setMenu(false)}
-							>
-								{name}
-							</a>
-						))}
-					</nav>
-				</header>
-				<section
-					className="copy"
-					key={place + room + ":" + project + intro}
-					aria-live="polite"
-				>
-					{inside ? (
-						<>
-							<small>
-								0{room + 1}　✦　{rooms[room]}
-							</small>
-							<h1>{chapters[room]}</h1>
-							<Chapter room={room} project={project} />
-							{room < 5 && (
-								<div className="steps">
-									<a
-										href={url(room - 1)}
-										onClick={(e) => {
-											if (
-												room > 0 &&
-												!still &&
-												!lite &&
-												!e.ctrlKey &&
-												!e.metaKey &&
-												!e.shiftKey
-											) {
-												e.preventDefault();
-												travel(url(room - 1));
-											}
-										}}
-										aria-label={room ? "Previous chapter" : "Back to ridge"}
-									>
-										←
-									</a>
-									<a
-										className="primary"
-										href={url(room + 1)}
-										onClick={(e) => {
-											if (
-												!still &&
-												!lite &&
-												!e.ctrlKey &&
-												!e.metaKey &&
-												!e.shiftKey
-											) {
-												e.preventDefault();
-												travel(url(room + 1));
-											}
-										}}
-									>
-										Next · {chapters[room + 1]}　→
-									</a>
-								</div>
-							)}
-						</>
-					) : moving ? (
-						<button
-							type="button"
-							className="primary"
-							onClick={() => go("skip")}
-						>
-							Skip crossing →
-						</button>
-					) : (
-						<>
-							<small>The Last Signal　✦　Station 07</small>
-							<h1
-								className="signature"
-								onPointerMove={(e) => {
-									const el = e.currentTarget;
-									el.style.setProperty(
-										"--spot",
-										e.clientX - el.getBoundingClientRect().left + "px",
-									);
-								}}
-							>
-								Ekjot
-								<br />
-								<i>Singh.</i>
-							</h1>
-							<p>
-								Web designer &amp; applied AI developer
-								<br />
-								based in Rajasthan, India.
-							</p>
+				) : (
+					<>
+						<header>
 							<button
 								type="button"
-								className="primary"
-								disabled={!ready && !lite}
-								onClick={() => go("enter", still || lite)}
+								className="brand"
+								onClick={() => {
+									setMenu(false);
+									location.hash = "#origin";
+								}}
 							>
-								{lite
-									? "Explore portfolio"
-									: ready
-										? "Enter station　→"
-										: "Loading world…"}
+								<span className="mark" />
+								BEYOND
 							</button>
-							<div className="shortcuts">
-								<a href="#projects">View work</a>
-								<a href="#contact">Hire me</a>
-								<a href="./Ekjot-Singh.pdf" target="_blank" rel="noreferrer">
-									Résumé ↗
-								</a>
-							</div>
-						</>
-					)}{" "}
-				</section>
-				{room === 5 && (
-					<footer>
-						<div>
-							<strong>Ekjot Singh</strong>
-							<br />© 2026 · Jaipur, India
-						</div>
-						<a href={github}>GitHub ↗</a>
-						<a href={linkedin}>LinkedIn ↗</a>
-						<a href={"mailto:" + email}>Email ↗</a>
-						<a href="#ridge">Back to ridge ↑</a>
-					</footer>
-				)}
-				<div className="controls">
-					<button type="button" onClick={() => go("reset")}>
-						{moving ? "← Back" : inside ? "← Back to ridge" : "Reset view"}
-					</button>
-					<Ambience />
-					{!lite && (
-						<button
-							type="button"
-							aria-pressed={!still}
-							onClick={() => {
-								setStill(!still);
-								if (moving) go("skip");
-							}}
+							<button
+								type="button"
+								className="menu"
+								aria-expanded={menu}
+								onClick={() => setMenu(!menu)}
+							>
+								{menu ? "Close ×" : "Menu +"}
+							</button>
+							<nav className={menu ? "open" : ""}>
+								{chapters.map((name, i) => (
+									<a
+										key={name}
+										href={url(i)}
+										aria-current={i === room ? "page" : undefined}
+										onClick={() => setMenu(false)}
+									>
+										{name}
+									</a>
+								))}
+							</nav>
+							<a
+								className="resume"
+								href="./Ekjot-Singh.pdf"
+								target="_blank"
+								rel="noreferrer"
+							>
+								Résumé ↗
+							</a>
+						</header>
+						<section
+							className="copy"
+							key={room + ":" + project}
+							aria-live="polite"
 						>
-							Motion {still ? "off" : "on"}
-						</button>
-					)}
-					<button
-						type="button"
-						onClick={() => {
-							if (lite) {
-								setReady(false);
-								setLite(false);
-							} else fallback();
-						}}
-					>
-						{lite ? "Try 3D" : "Lightweight view"}
-					</button>
-				</div>
+							{home ? (
+								<>
+									<small>
+										<b /> EARTH ORBIT　 /　 00
+									</small>
+									<h1 className="signature">
+										Ekjot
+										<br />
+										Singh<span>.</span>
+									</h1>
+									<p>
+										Web designer &amp; applied AI developer <br />
+										based in Jaipur, India.
+									</p>
+									<div className="steps">
+										<button
+											className="primary"
+											type="button"
+											onClick={() => fly(0)}
+										>
+											{lite ? "Explore portfolio" : "Begin expedition"}　↗
+										</button>
+										<a href="#projects">View work →</a>
+										<a href="#contact">Hire me</a>
+									</div>
+								</>
+							) : (
+								<>
+									<small>
+										<b /> 0{room + 1}　/　{label}
+									</small>
+									<h1>{chapters[room]}</h1>
+									<Chapter room={room} project={project} />
+									{room === 5 ? (
+										<footer>
+											<a href={github}>GitHub ↗</a>
+											<a href={linkedin}>LinkedIn ↗</a>
+											<a href="#origin">Return to Earth</a>
+										</footer>
+									) : (
+										<div className="steps">
+											<button
+												type="button"
+												aria-label="Previous destination"
+												onClick={() => fly(room - 1)}
+											>
+												←
+											</button>
+											<button
+												className="primary"
+												type="button"
+												onClick={() => fly(room + 1)}
+											>
+												Next · {chapters[room + 1]}　→
+											</button>
+										</div>
+									)}
+								</>
+							)}
+						</section>
+						{!lite && (
+							<div className="locator" aria-hidden="true">
+								{ready ? label : "Acquiring signal"}
+								<span />
+							</div>
+						)}
+						<div className="dock">
+							<div className="orbits">
+								{destinations.map((n, i) => (
+									<button
+										key={n}
+										type="button"
+										aria-label={"Fly to " + n}
+										title={n}
+										aria-current={room + 1 === i ? "step" : undefined}
+										onClick={() => {
+											if (i !== room + 1) fly(i - 1);
+										}}
+									>
+										<i />
+										<span>{n}</span>
+									</button>
+								))}
+							</div>
+							<div className="controls">
+								<Log room={room} fly={fly} />
+								<Ambience />
+								{!lite && (
+									<button type="button" onClick={() => setStill(!still)}>
+										Motion {still ? "off" : "on"}
+									</button>
+								)}
+								<button
+									type="button"
+									onClick={() => {
+										setReady(false);
+										setLite(!lite);
+									}}
+								>
+									{lite ? "Try 3D" : "Lightweight view"}
+								</button>
+							</div>
+						</div>
+					</>
+				)}
 			</main>
-			{!moving && !lite && <Guide room={room} intro={intro} />}
 		</>
 	);
 }
