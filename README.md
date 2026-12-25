@@ -1,4 +1,4 @@
-﻿# BEYOND
+# BEYOND
 
 An interactive portfolio in seven orbits. [Watch the flight](docs/beyond/tour.mp4) or [preview the opening](docs/beyond/origin.jpg).
 
@@ -12,6 +12,6 @@ The original mountain design and planning records remain in the older docs for r
 
 ## Exploring the orbital scene
 
-Drag the open sky to orbit the spacecraft. Scroll or click the background to zoom and use the reset arrow to centre the camera. Hover over the ship and click it to enter the pilot view, or use Cockpit. At an outpost choose Dock to align and approach the hatch. Escape returns to the portfolio. [Watch the docking sequence](docs/beyond/docking.mp4).
+Drag the open sky to orbit the spacecraft. Scroll to zoom or click a planet or station for a closer look. Use the reset arrow to centre the camera. Click the ship or use Cockpit to enter the pilot view. Escape returns to the portfolio.
 
-Audio is optional. Engine noise follows flight state, stereo position follows the pointer and a filtered radio burst marks a destination change. The moving moon casts an approximate shader shadow. The controls are designed for exploring a guided scene, with compressed distances and simulated docking.
+Audio is optional. Engine noise follows flight state, stereo position follows the pointer and a filtered radio burst marks a destination change. The moving moon casts an approximate shader shadow. The controls are designed for exploring a guided scene, with compressed distances.

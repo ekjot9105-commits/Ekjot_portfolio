@@ -137,7 +137,7 @@ for (const width of [390, 1440])
 		await expect(page.locator("h1")).toHaveText("Skills");
 		expect(errors).toEqual([]);
 	});
-test("interactive flight deck and automated docking", async ({ page }) => {
+test("gentle camera controls and cockpit exit", async ({ page }) => {
 	const errors: string[] = [];
 	page.on("pageerror", (e) => errors.push(e.message));
 	page.on("console", (m) => {
@@ -154,11 +154,33 @@ test("interactive flight deck and automated docking", async ({ page }) => {
 	await page.mouse.wheel(0, -180);
 	await page.getByRole("button", { name: "Reset camera" }).click();
 	await enter.click();
-	await page.getByRole("button", { name: "Dock", exact: true }).click();
-	await expect(page.locator("#lock")).toContainText("Docked", {
-		timeout: 12000,
-	});
+	await expect(page.getByText("Pilot view")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Dock", exact: true }),
+	).toHaveCount(0);
 	await page.keyboard.press("Escape");
 	await expect(enter).toBeVisible();
+	expect(errors).toEqual([]);
+});
+
+test("select Atlas on the miniature orbit map", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const errors: string[] = [];
+	page.on("console", (msg) => {
+		if (msg.text().includes("Shader Error")) errors.push(msg.text());
+	});
+	await page.goto("/");
+	await expect(page.locator(".locator")).toContainText("Origin", {
+		timeout: 12000,
+	});
+	await page.getByRole("button", { name: "EKO flight log" }).click();
+	await page.getByRole("button", { name: "Set course for Atlas" }).click();
+	await expect(page).toHaveURL(/#certifications$/);
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(page.locator(".flight")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(
+		page.getByRole("heading", { name: "Certifications" }),
+	).toBeVisible();
 	expect(errors).toEqual([]);
 });
