@@ -172,7 +172,7 @@ function Chapter({ room, project }: { room: number; project: number }) {
 	}
 }
 function App() {
-	const [mode, change] = useState<"orbit" | "cockpit" | "dock">("orbit");
+	const [mode, change] = useState<"orbit" | "cockpit">("orbit");
 	useEffect(() => {
 		const reset = () => change("orbit");
 		window.addEventListener("hashchange", reset);
@@ -249,20 +249,9 @@ function App() {
 					<div className="reticle">+</div>
 					<div className="hud">
 						<small>BEYOND / {label}</small>
-						<strong id="lock">
-							{mode === "dock" ? "Aligning · Approach" : "Pilot view"}
-						</strong>
-						<span>
-							{mode === "dock"
-								? "Automatic guidance"
-								: "Drag to look around · Scroll to zoom"}
-						</span>
+						<strong>Pilot view</strong>
+						<span>Drag to look around &middot; Scroll to zoom</span>
 						<div>
-							{!home && mode === "cockpit" && (
-								<button type="button" onClick={() => change("dock")}>
-									Dock
-								</button>
-							)}
 							<button type="button" onClick={() => change("orbit")}>
 								Exit cockpit
 							</button>

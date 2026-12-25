@@ -1,12 +1,20 @@
+import { galaxy } from "./galaxy";
+import { sound } from "./telemetry";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { craft, facility } from "./hardware";
 import { gap, planet } from "./planets";
 import { useTrip, settle } from "./navigation";
-import { pilot, usePilot, type Controls } from "./pilot";
+import { usePilot, type Controls } from "./pilot";
 type Props = Controls & { still: boolean; ready: () => void; fail: () => void };
 function build(maps: T.Texture[]) {
+	// Longitude advances beyond one revolution. Repeat U without wrapping the poles.
+	for (const map of maps) {
+		map.wrapS = T.RepeatWrapping;
+		map.anisotropy = 4;
+		map.needsUpdate = true;
+	}
 	const root = new T.Group(),
 		ship = craft();
 	const planets = maps.length
@@ -45,8 +53,7 @@ function build(maps: T.Texture[]) {
 		meteor.add(tail);
 	}
 	root.add(relay, meteor);
-	const collar = pilot();
-	root.add(ship, collar);
+	root.add(ship);
 	const c = document.createElement("canvas");
 	c.width = c.height = 128;
 	const ctx = c.getContext("2d")!,
@@ -106,10 +113,35 @@ function build(maps: T.Texture[]) {
 		return plume;
 	});
 	docks.forEach((d) => {
-		lamp(d, 0, 0, 2.5, 0.58, 0xff6633);
-		lamp(d, 0, 1.8, 0.22, 0.42, 0x89deff);
+		lamp(d, 0, 0, 1.82, 0.66, 0xff6633);
+		lamp(d, 0, 0.46, 0.22, 0.51, 0x89deff);
 	});
-	const sun = lamp(root, 3.85, 6.7, -8, 12, 0xffbe83);
+	const sun = lamp(root, 8, 13, -35, 24, 0xffbe83);
+	const key = new T.DirectionalLight(0xffe3bf, 4.6);
+	root.add(key, key.target);
+	const strobes = [-1, 1].map((side) =>
+		lamp(ship, side * 2.31, 0.046, 1.86, 0.32, side < 0 ? 0xff451f : 0x48ffde),
+	);
+	const attitude = [-1, 1].map((side) =>
+		lamp(ship, side * 1.14, 0, 1.29, 0.3, 0x99eaff),
+	);
+	const visitor = craft();
+	visitor.scale.setScalar(0.24);
+	root.add(visitor);
+	for (const side of [-1, 1]) lamp(visitor, 0.8 * side, 0, 2.09, 2.6, 0x86cfff);
+	const comet = lamp(root, 0, 0, -65, 2.5, 0xbbecff);
+	for (let k = 1; k <= 32; k++) {
+		const tail = lamp(
+			comet,
+			-k * 0.21,
+			k * 0.047,
+			0,
+			0.42 + k * 0.026,
+			0x79bfff,
+		);
+		tail.material.opacity = 0.38 * (1 - k / 33) ** 2;
+	}
+
 	lamp(sun, 0, 0, 0, 0.19, 0xfff3d5);
 	let seed = 71;
 	const rand = () => {
@@ -147,7 +179,7 @@ function build(maps: T.Texture[]) {
 				sizeAttenuation: near,
 				map: near ? glow : null,
 				transparent: true,
-				opacity: near ? 0.58 : 0.95,
+				opacity: near ? 0.58 : 0.73,
 				depthWrite: false,
 				blending: T.AdditiveBlending,
 			}),
@@ -155,7 +187,7 @@ function build(maps: T.Texture[]) {
 		root.add(cloud);
 		return cloud;
 	}
-	const stars = field(46000, 1.44, false),
+	const stars = field(36000, 1.19, false),
 		dust = field(5400, 0.032, true);
 	// Deflect only nearby dust in projected space, fading out with distance.
 	const hover = { value: new T.Vector3(2, 2, 1) };
@@ -216,24 +248,21 @@ function build(maps: T.Texture[]) {
 	belt.position.set(4 * gap + 10, -6, -10);
 	belt.rotation.z = 0.38;
 	root.add(belt);
-	// Transparent wisps share the distant star field's parallax.
-	const wisps = new T.Group();
-	for (let i = 0; i < 160; i++) {
-		const x = rand() * 315 - 140,
-			y = 0.29 * x + Math.sin(x * 0.064) * 8 + rand() * 19 - 10;
-		const fog = lamp(
-			wisps,
-			x,
-			y,
-			-117 - rand() * 38,
-			23 + rand() * 61,
-			i % 4 === 0 ? 0xff9472 : 0x6294d6,
-		);
-		fog.material.opacity = 0.028 + rand() * 0.063;
-		fog.material.rotation = 0.32;
-		fog.scale.y *= 0.55;
+	const { sky, noise } = galaxy(rand);
+	stars.add(sky);
+	// A denser belt follows the same inclined plane as the galactic dust.
+	const cluster = field(21000, 0.94, false);
+	const points = cluster.geometry.getAttribute("position");
+	for (let i = 0; i < points.count; i++) {
+		const a = rand() * Math.PI * 2,
+			x = Math.sin(a),
+			z = Math.cos(a);
+		const y = 0.41 * x - 0.09 * z + (rand() + rand() + rand() - 1.5) * 0.19;
+		const scale = 152 / Math.hypot(1, y);
+		points.setXYZ(i, x * scale, y * scale, z * scale);
 	}
-	stars.add(wisps);
+	cluster.material.opacity = 0.44;
+	stars.add(cluster);
 	const haze = lamp(root, 0, 0, -25, 23, 0x518bea);
 	haze.material.opacity = 0.16;
 	const glints = Array.from({ length: 92 }, () =>
@@ -247,16 +276,22 @@ function build(maps: T.Texture[]) {
 		),
 	);
 	return {
+		sun,
+		key,
+		visitor,
+		comet,
+		strobes,
+		attitude,
 		relay,
 		meteor,
-		collar,
+
 		hover,
 		trails,
 		root,
 		ship,
 		stars,
 		haze,
-		wisps,
+		noise,
 		glints,
 		plumes,
 		dust,
@@ -306,6 +341,7 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 				}
 			});
 			scene.glow.dispose();
+			scene.noise.dispose();
 		},
 		[scene],
 	);
@@ -342,25 +378,41 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 			T.MathUtils.smootherstep(s.u, 0, 0.36) *
 			(1 - T.MathUtils.smootherstep(s.u, 0.61, 1));
 		const bank = Math.sin(s.u * Math.PI * 2) * Math.sin(s.u * Math.PI);
-		const yaw = dir * turn * (s.guide ? 1.19 : 0.16);
+		// Follow the nose through a curved climb, then widen into the destination orbit.
+		const heading =
+			T.MathUtils.smootherstep(s.u, 0, 0.43) *
+			(1 - T.MathUtils.smootherstep(s.u, 0.55, 1));
+		const yaw = dir * heading * (s.guide ? 1.08 : 0.29);
+		sound.power = still ? 0.06 : 0.06 + 0.88 * arc;
+		// Approach from above the rings, below the sun, or along the debris belt.
+		const arrival = s.guide
+			? T.MathUtils.smootherstep(s.u, 0.42, 0.73) *
+				(1 - T.MathUtils.smootherstep(s.u, 0.73, 1))
+			: 0;
+		const lift = [0.7, 1.7, -2.6, -3.4, -5.6, 3.8, -1.9][id] * arrival;
+		const sweep = [0, -1.4, 1.7, -0.65, 1.25, -2.1, 2.4][id] * arrival;
+		const climb = arc * (s.guide ? 2.1 : 0.45) + lift;
+
 		const home = 1 - T.MathUtils.smoothstep(s.x, 0, 26);
 		const idleX = phone ? 0 : w * (1.99 - 0.21 * home);
 		const idleY = phone ? -0.8 : -1.52 + home * 0.7;
-		const shipX = base + idleX * (1 - turn) + turn * s.dx * (phone ? 0.6 : 2.3);
+		const shipX =
+			base + sweep + idleX * (1 - turn) + turn * s.dx * (phone ? 0.6 : 2.3);
 		const shipY =
 			idleY * (1 - turn) +
-			turn * (3.3 + s.dy * 1.4) +
+			turn * (1.65 + climb + s.dy * 0.45) +
 			0.066 * Math.sin(t * 0.69);
-		const shipZ = 5.5 + arc * 4;
+		const shipZ =
+			5.5 + arc * 4 + dir * bank * 1.6 - arrival * [1, 3, 6, 2, 9, 5, 4][id];
 		const range = 7.5 + arc * 2;
 		const drift = still ? 0 : Math.sin(t * 0.29);
 		camera.position.set(
 			base +
 				turn * (shipX - base) -
 				range * Math.sin(yaw) +
-				s.dx * 0.79 +
-				drift * 0.29,
-			(phone ? -3 : 0) * (1 - turn) + turn * (shipY + 1.85) + s.dy * 0.51,
+				s.dx * 0.052 +
+				drift * 0.065,
+			(phone ? -3 : 0) * (1 - turn) + turn * (shipY + 1.85) + s.dy * 0.036,
 			shipZ + range * Math.cos(yaw),
 		);
 		camera.lookAt(
@@ -368,14 +420,14 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 			(phone ? -3 : 0) * (1 - turn) + turn * (shipY - 0.08),
 			-5 + turn * (shipZ + 5 - 5 * Math.cos(yaw)),
 		);
-		camera.rotateZ(-dir * bank * 0.117);
-		camera.fov = 44 + arc * 10;
+		camera.rotateZ(-dir * bank * 0.117 + sweep * 0.055);
+		camera.fov = 44 + arc * (s.guide ? 12 : 4);
 		camera.updateProjectionMatrix();
 		const { stars, ship, dust, planets, docks, jets, belt } = scene;
 		scene.hover.value.set(still ? 3 : s.dx, still ? 3 : s.dy, camera.aspect);
 		scene.relay.position.set(
-			base + Math.sin(t * 0.18 + id) * 8,
-			2.4 + Math.cos(t * 0.18 + id) * 2.5,
+			base + Math.sin(t * 0.18 + s.x / gap) * 8,
+			2.4 + Math.cos(t * 0.18 + s.x / gap) * 2.5,
 			-3,
 		);
 		scene.relay.rotation.set(t * 0.17, t * 0.16, 0.48);
@@ -392,15 +444,9 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 		});
 		scene.trails.visible = arc > 0.02;
 		scene.trails.material.opacity = 0.36 * arc * arc;
-		stars.position.set(s.x * 0.91 + s.dx * 2.6, s.dy * 1.45, 0);
+		stars.position.set(s.x * 0.91 + s.dx * 0.42, s.dy * 0.25, 0);
 		scene.haze.position.set(base + s.dx * 19, s.dy * 13, -23);
 		scene.haze.material.opacity = still ? 0 : 0.14 + 0.055 * Math.sin(t * 1.24);
-		scene.wisps.rotation.y = -yaw * 0.84;
-		scene.wisps.position.set(
-			4 * Math.sin(t * 0.11) - s.dx * 6,
-			2 * Math.cos(t * 0.15) - s.dy * 4,
-			0,
-		);
 		scene.glints.forEach((star, i) => {
 			star.material.opacity =
 				0.53 + 0.4 * Math.sin(t * (0.75 + (i % 4) * 0.32) + i * 11);
@@ -415,6 +461,10 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 		);
 		belt.rotation.y = t * 0.018;
 		planets.forEach(({ body, uniforms, satellite, r }, j) => {
+			if (j === 5) {
+				body.position.y = phone ? 3.6 : -1;
+				body.position.z = phone ? -26 : -18;
+			}
 			body.visible = Math.abs(s.x - j * gap) < 65;
 			uniforms.t.value = t;
 			const a = t * 0.093 + j * 1.7 - 0.44;
@@ -430,49 +480,99 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 		docks.forEach((d, j) => {
 			d.visible = Math.abs(s.x - gap * (j + 1)) < 52;
 			d.position.set(
-				(j + 1) * gap + (phone ? 6.5 : w * 2.35),
-				phone ? -0.35 : 0.25,
+				(j + 1) * gap + (phone ? 5.15 : w * (j === 4 ? 1.93 : 2.8)),
+				phone ? 0.61 : [2.35, 2.12, -1.84, 2.4, 2.65, 2.3][j],
 				-0.4,
 			);
 			d.rotation.z = 0.28 + j * 0.68 + t * 0.051;
 			d.rotation.y = (j === 5 ? -0.93 : -0.61) + 0.18 * Math.sin(t * 0.25 + j);
-			d.scale.setScalar(phone ? 0.52 : 1);
+			d.scale.setScalar(
+				phone
+					? 0.23
+					: Math.min(1, w * 0.82) * [0.52, 0.48, 0.48, 0.52, 0.49, 0.53][j],
+			);
+			d.children[0].scale.setScalar(
+				0.38 + 0.68 * Math.pow(Math.max(0, Math.cos(t * 3 + j)), 16),
+			);
 		});
 		ship.position.set(shipX, shipY, shipZ);
 		ship.rotation.order = "YXZ";
 		ship.rotation.set(
 			0.36 - turn * 0.32 + 0.048 * Math.sin(t * 0.55),
-			-0.83 * (1 - turn) - dir * turn * (s.guide ? 1.48 : 0.36) + s.dx * 0.11,
-			0.24 * (1 - turn) - dir * bank * 0.79 - turn * s.dx * 0.42 + s.dy * 0.1,
+			-0.83 * (1 - turn) - yaw * 1.27 + s.dx * 0.032,
+			0.24 * (1 - turn) -
+				dir * bank * (s.guide ? 0.65 : 0.26) -
+				turn * s.dx * 0.14 +
+				s.dy * 0.028,
 		);
 		ship.scale.setScalar(
 			(phone ? 0.135 : 0.219) +
 				home * (phone ? 0.109 : 0.31) +
 				turn * (phone ? 0.21 : 0.36),
 		);
-		const thrust = 0.12 + turn * (1.12 - 0.72 * u);
+		// Compute penumbra against the ship-to-sun ray independently of the camera.
+		const { sun, key, visitor, comet } = scene;
+		sun.position.set(
+			base + 8 + Math.sin(t * 0.046) * 9,
+			13 + Math.sin(t * 0.08) * 6,
+			-35,
+		);
+		const ray = new T.Vector3()
+			.subVectors(sun.position, ship.position)
+			.normalize();
+		let exposure = 1;
+		const offset = new T.Vector3();
+		for (const { body, r } of planets) {
+			if (!body.visible) continue;
+			offset.subVectors(body.position, ship.position);
+			const along = offset.dot(ray);
+			if (along > 0)
+				exposure = Math.min(
+					exposure,
+					T.MathUtils.smoothstep(
+						offset.addScaledVector(ray, -along).length(),
+						r * 0.9,
+						r * 1.12,
+					),
+				);
+		}
+		const flare = still
+			? 0
+			: Math.pow(Math.max(0, Math.cos(t * 0.151 - 2.4)), 48);
+		sun.scale.setScalar(24 + flare * 14);
+		key.target.position.copy(ship.position);
+		key.position.copy(sun.position);
+		key.intensity = (0.52 + exposure * 4.1) * (1 + flare * 0.27);
+		const pass = (t + 16) % 47;
+		visitor.visible = !still && pass < 12;
+		visitor.position.set(base - 24 + pass * 4, 6 - pass * 0.53, -15);
+		visitor.rotation.set(0.21, -1.53, 0.44);
+		const age = (t + 51) % 61;
+		comet.visible = !still && age < 9;
+		comet.position.set(base - 73 + age * 17, 26 - age * 4, -65);
+		scene.strobes.forEach(
+			(light, i) =>
+				void light.scale.setScalar(
+					0.29 + 0.52 * Math.pow(Math.max(0, Math.cos(t * 4 + i * 0.35)), 30),
+				),
+		);
+		scene.attitude.forEach(
+			(light, i) =>
+				void light.scale.setScalar(
+					0.025 + Math.max(0, (i ? 1 : -1) * bank) * 1.25,
+				),
+		);
+		const thrust = 0.12 + arc * (1.33 - 0.84 * u);
 		scene.plumes.forEach((p) => {
 			p.scale.z = thrust * (2.4 + 0.09 * Math.sin(t * 34));
 		});
 		for (const j of jets)
 			j.scale.setScalar(1.29 + thrust * 2.36 + 0.057 * Math.sin(t * 22));
 	});
-	usePilot(
-		{ mode, change },
-		still,
-		scene.ship,
-		scene.docks,
-		scene.planets,
-		scene.collar,
-	);
+	usePilot({ mode, change }, still, scene.ship, scene.docks, scene.planets);
 	return (
 		<>
 			<ambientLight intensity={0.45} color="#adc8ff" />
-			<directionalLight
-				position={[-6, 7, -3]}
-				intensity={4.6}
-				color="#ffe3bf"
-			/>
 			<directionalLight position={[5, 1, 2]} color="#89bcff" intensity={1.6} />
 			<primitive object={scene.root} />
 		</>
