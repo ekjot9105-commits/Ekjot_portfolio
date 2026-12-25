@@ -137,3 +137,28 @@ for (const width of [390, 1440])
 		await expect(page.locator("h1")).toHaveText("Skills");
 		expect(errors).toEqual([]);
 	});
+test("interactive flight deck and automated docking", async ({ page }) => {
+	const errors: string[] = [];
+	page.on("pageerror", (e) => errors.push(e.message));
+	page.on("console", (m) => {
+		if (m.type() === "error") errors.push(m.text());
+	});
+	await page.goto("/#projects");
+	const enter = page.getByRole("button", { name: "Cockpit", exact: true });
+	await expect(enter).toBeVisible();
+	await page.mouse.move(1000, 350);
+	await expect(page.locator("#scan")).toBeVisible();
+	await page.mouse.down();
+	await page.mouse.move(1110, 360, { steps: 6 });
+	await page.mouse.up();
+	await page.mouse.wheel(0, -180);
+	await page.getByRole("button", { name: "Reset camera" }).click();
+	await enter.click();
+	await page.getByRole("button", { name: "Dock", exact: true }).click();
+	await expect(page.locator("#lock")).toContainText("Docked", {
+		timeout: 12000,
+	});
+	await page.keyboard.press("Escape");
+	await expect(enter).toBeVisible();
+	expect(errors).toEqual([]);
+});
