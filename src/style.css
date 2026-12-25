@@ -27,8 +27,18 @@ main {
 		linear-gradient(90deg, #03191bf5, transparent 65%),
 		linear-gradient(#071d2066, transparent 20%, transparent 75%, #01191ce0);
 }
+.moving .copy button {
+	background: #091e20bb;
+	padding: 12px 18px;
+	border-radius: 30px;
+}
 .moving {
-	background: linear-gradient(transparent 70%, #061818cc);
+	background: linear-gradient(
+		#06222499,
+		transparent 20%,
+		transparent 70%,
+		#061818cc
+	);
 }
 header,
 footer,

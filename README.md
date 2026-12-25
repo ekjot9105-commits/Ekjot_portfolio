@@ -4,7 +4,7 @@ Ekjot Singh's interactive 3D portfolio for web design, software engineering and 
 
 A traveler follows a radio signal across a mountain bridge to an observatory. Inside, visitors can explore project demonstrations, inspect open-source work and use the radio to get in touch.
 
-**Status** — Phase 1 blockout. Run npm ci then npm run dev. Use Enter to cross, Escape to return and drag to look around. See [progress](docs/progress.md).
+**Status** — Phase 2 alpine ridge. Run npm ci then npm run dev. Use Enter to cross, Escape to return and drag to look around. See [progress](docs/progress.md).
 
 [Development plan and phase checklists](docs/DEVELOPMENT_PLAN.md) · [Start with Phase 1](docs/DEVELOPMENT_PLAN.md#phase-1--prove-the-camera-and-controls)
 

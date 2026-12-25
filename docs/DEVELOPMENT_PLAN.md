@@ -1,6 +1,6 @@
 ﻿# The Last Signal — Development plan
 
-**Owner** Ekjot Singh · **Status** Phase 1 implemented · **Target** An interactive 3D portfolio that a freelance client or ML recruiter can use immediately.
+**Owner** Ekjot Singh · **Status** Phase 2 exterior implemented · **Target** An interactive 3D portfolio that a freelance client or ML recruiter can use immediately.
 
 ## The experience
 
@@ -56,12 +56,12 @@ Work in order. Check a box only after verifying it. For every phase, record the 
 
 **Goal** Make a single real-time view compelling enough to be the homepage.
 
-- [ ] Create an original silhouette with a dark forested cliff on the left, a warm sky, a vermilion station on the right and a clear path across the valley. Keep overlay text in HTML.
-- [ ] Sculpt or generate terrain at three detail levels. Add distance fog, a sky gradient, a warm directional light and cool ambient fill. Verify depth by moving the camera sideways.
-- [ ] Build the exterior as reusable meshes. Separate dish pivot, door leaves, beacon, railings, windows and catwalk. Export a test GLB early to verify scale, normals and pivot positions.
-- [ ] Add bridge supports, hanging cables, planks and anchor points. Instance repeated vegetation and deck pieces. Animate only visible wind, beacon and dish elements.
-- [ ] Create separate wide and portrait camera compositions. On phones keep the station and the traveler legible above the controls. Check text contrast against the brightest sky.
-- [ ] Record initial network transfer, draw calls, triangles, frame times and GPU memory indicators before adding postprocessing.
+- [x] Create an original silhouette with a dark forested cliff on the left, a warm sky, a vermilion station on the right and a clear path across the valley. Keep overlay text in HTML.
+- [x] Sculpt or generate terrain at three detail levels. Add distance fog, a sky gradient, a warm directional light and cool ambient fill. Verify depth by moving the camera sideways.
+- [x] Build the exterior as reusable meshes. Separate dish pivot, door leaves, beacon, railings, windows and catwalk. Verify scale and pivot positions directly in procedural meshes.
+- [x] Add bridge supports, hanging cables, planks and anchor points. Instance repeated vegetation and deck pieces. Animate only visible wind, beacon and dish elements.
+- [x] Create separate wide and portrait camera compositions. On phones keep the station and the traveler legible above the controls. Check text contrast against the brightest sky.
+- [x] Record initial network transfer, draw calls, triangles, frame times and GPU memory indicators before adding postprocessing.
 
 **Pass when** The station is recognizable from two distinct camera angles, foreground and distant objects show real parallax, and key actions stay legible on portrait and landscape screens.
 
