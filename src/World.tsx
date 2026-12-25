@@ -46,11 +46,12 @@ function Terrain({ still }: { still: boolean }) {
 	stone.colorSpace = trees.colorSpace = SRGBColorSpace;
 	const scene = useMemo(() => landscape(stone, trees), [stone, trees]);
 	useFrame(({ clock }) => {
+		scene.weather(still ? 0 : clock.elapsedTime);
 		scene.haze.position.x = still ? 0 : Math.sin(clock.elapsedTime * 0.042) * 9;
 		scene.wind.value = still ? 0 : clock.elapsedTime * 1.7;
 		scene.dish.rotation.y = still
 			? 0
-			: 0.23 * Math.sin(clock.elapsedTime * 0.28);
+			: 0.47 + 0.32 * Math.sin(clock.elapsedTime * 0.28);
 		scene.beacon.visible = still || clock.elapsedTime % 2 < 0.58;
 	});
 	return (
@@ -81,7 +82,7 @@ function Terrain({ still }: { still: boolean }) {
 	);
 }
 const poses = [
-	[6, 6, 10, -15, 4, -32, 43],
+	[6, 6, 10, -13.8, 5.4, -32, 44],
 	[0, 1.8, 0, 0, 4, -31, 57],
 	[0, 1.7, -23, 0, 2, -34, 58],
 	[0, 1.55, -31, -0.8, 1.3, -34, 52],
@@ -167,7 +168,7 @@ function Rig({ still, fail }: Props) {
 		camera.fov = f + (phone ? 14 : 0);
 		camera.updateProjectionMatrix();
 		camera.lookAt(
-			new Vector3(phone ? l * 0.015 : l, phone ? h - 6 * (1 - u) : h, d),
+			new Vector3(phone ? l * 0.015 : l, phone ? h - 7.4 * (1 - u) : h, d),
 		);
 		camera.rotateY(
 			offset.current[0] +

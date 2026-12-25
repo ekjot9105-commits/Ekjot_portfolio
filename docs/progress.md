@@ -19,3 +19,9 @@ Branch phase/02-5-environment. [Ridge](views/ridge.png) · [Crossing](views/brid
 Replaced stacked rocks with continuous, displaced cliff meshes, layered granite, planted slopes, small grasses, wildflowers and forested spurs. Both stone.webp and trees.webp were generated for this scene and WebP encoded. Fir and pine silhouettes use intersecting textured planes. Mist uses drifting sprites. Distant snowy peaks still use the Phase 2 dome. Static shadows do not recast with wind.
 
 Production build, navigation unit test, Chrome at 1440×900 and 390×844 and disabled WebGL passed. Approximate initial compressed assets 4.35 MB. A 1024×640 headless sample reported about 495k triangles, 43–46 calls and 9 textures. Physical mobile performance remains unknown. Existing four style warnings and the large Three.js chunk advisory remain. Phase 3 has not started.
+
+## Phase 2.6 — Station 07 and atmospheric motion
+
+Rebuilt the cylindrical station as an offset lookout, antenna house and generator shed. Added warm glazing, service conduits, a lit porch, an articulated flock, exhaust and pollen. A textured 3D ridge adds parallax in front of the distant mountain panorama. Reduced motion freezes atmospheric animation.
+
+The production build, navigation test, Chrome desktop and portrait journeys and no-WebGL fallback passed. Preview at 1088 × 680 sampled about 83 draw calls and 548k triangles. Real phone performance remains untested. Four existing lint warnings and the large lazy bundle advisory remain. Phase 3 camera work has not begun.

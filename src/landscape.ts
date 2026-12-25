@@ -1,3 +1,4 @@
+import { addWeather } from "./weather";
 import * as T from "three";
 type Point = [number, number, number];
 const up = new T.Vector3(0, 1, 0),
@@ -377,54 +378,274 @@ export function landscape(stone: T.Texture, trees: T.Texture) {
 			),
 		);
 	}
-	const haze = makeMist(group, rand);
-	// Stepped service decks and mullions
-	for (const [y, r, h, c] of [
-		[0.35, 5.7, 0.7, iron],
-		[3.45, 5.05, 5.6, copper],
-		[6.45, 5.5, 0.5, iron],
-		[7.55, 4.65, 1.8, 0x293c40],
-		[8.6, 5, 0.32, linen],
-		[9.2, 3.6, 1, iron],
-		[10, 1.35, 2, linen],
-	]) {
-		add(drum, [0, y, -39], [r, h, r], c);
+	// A granite escarpment between the pine line and the far snow panorama.
+	const massif = new T.PlaneGeometry(510, 122, 350, 70);
+	const pts = massif.attributes.position;
+	const tones = [];
+	for (let i = 0; i < pts.count; i++) {
+		const x = pts.getX(i),
+			z = pts.getY(i);
+		let y =
+			4 +
+			13 * Math.cos(x * 0.042) +
+			11 * Math.sin(0.095 * x) -
+			Math.abs(z) * 1.08;
+		for (let k = 1; k <= 32; k *= 2) {
+			y -=
+				(Math.abs(
+					Math.sin(
+						x * k * 0.164 + 0.42 * Math.sin(z * 0.085 * k) + z * k * 0.034,
+					),
+				) *
+					6) /
+				k;
+		}
+		pts.setXYZ(i, x, y, z - 228);
+		const f = T.MathUtils.smoothstep(y + Math.sin(x * 4 + z) * 3, 7, 22);
+		tones.push(0.19 + f * 0.72, 0.24 + f * 0.7, 0.29 + f * 0.68);
 	}
-	for (let i = 0; i < 48; i++) {
-		const a = (tau * i) / 48;
-		function radial(
-			r: number,
-			y: number,
-			w: number,
-			h: number,
-			c: number,
-			m: T.Material = metal,
-		) {
-			add(
-				cube,
-				[Math.sin(a) * r, y, -39 + Math.cos(a) * r],
-				[w, h, 0.11],
-				c,
-				a,
-				m,
+	// Filter isolated spikes at the grid scale while retaining large ridgelines.
+	const heights = Array.from({ length: pts.count }, (_, i) => pts.getY(i));
+	for (let i = 1; i < pts.count - 1; i++) {
+		if (i % 351 === 0 || i % 351 === 350) continue;
+		pts.setY(i, (heights[i - 1] + 2 * heights[i] + heights[i + 1]) / 4);
+	}
+	massif.computeVertexNormals();
+	massif.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
+	const cragMaterial = new T.MeshLambertMaterial({
+		map: stone,
+		vertexColors: true,
+		fog: false,
+		emissive: 0x334d60,
+	});
+	for (let i = 0; i < pts.count; i++)
+		massif.attributes.uv.setXY(
+			i,
+			pts.getX(i) * 0.033,
+			pts.getY(i) * 0.029 - pts.getZ(i) * 0.013,
+		);
+	group.add(new T.Mesh(massif, cragMaterial));
+	const haze = makeMist(group, rand);
+	// An offset radio gallery bridges the service core and the stair tower.
+	const slate = 0x233239,
+		amber = 0xf69738;
+	function box(
+		x: number,
+		y: number,
+		z: number,
+		w: number,
+		h: number,
+		d: number,
+		c = iron,
+		m: T.Material = metal,
+	) {
+		add(cube, [x, y, z], [w, h, d], c, 0, m);
+	}
+	function balcony(x: number, y: number, z: number, w: number) {
+		box(x, y, z - 0.5, w, 0.21, 1.25, slate);
+		for (let j = 0; j <= Math.ceil(w); j++)
+			box(x - w / 2 + (w * j) / Math.ceil(w), y + 0.55, z, 0.048, 1.1, 0.05);
+		for (const h of [0.45, 0.75, 1.08]) box(x, y + h, z, w, 0.04, 0.04);
+	}
+	const glass = glow.clone();
+	glass.onBeforeCompile = (shader) => {
+		shader.vertexShader =
+			"varying vec2 pane;\n" +
+			shader.vertexShader.replace(
+				"#include <begin_vertex>",
+				"#include <begin_vertex>\n pane=uv;",
+			);
+		shader.fragmentShader =
+			"varying vec2 pane;\n" +
+			shader.fragmentShader.replace(
+				"#include <color_fragment>",
+				`#include <color_fragment>
+float edge=sin(3.14159*pane.x)*sin(3.14159*pane.y);
+diffuseColor.rgb *= (0.34+0.86*edge)*(.75+.45*pane.y);
+diffuseColor.rgb+=vec3(.08,.13,.14)*smoothstep(.67,.78,pane.y);`,
+			);
+	};
+	function glazing(x: number, y: number, z: number, count: number, h: number) {
+		box(x, y, z, count * 0.74 + 0.22, h + 0.22, 0.22, slate);
+		for (let i = 0; i < count; i++) {
+			const center = x + (i - (count - 1) * 0.5) * 0.74;
+			const lit = i % 7 !== 0 && i % 9 !== 0;
+			box(
+				center,
+				y,
+				z + 0.12,
+				0.669,
+				h,
+				0.045,
+				lit ? [0xffc567, 0xffde93, 0xd98839][i % 3] : 0x38515a,
+				glass,
+			);
+			box(center, y + h * 0.28, z + 0.16, 0.69, 0.052, 0.055, slate);
+			if (lit) box(center, y - h * 0.39, z + 0.16, 0.65, 0.18, 0.05, 0x804024);
+		}
+	}
+	// Stone foundation and ribbed ochre equipment hall
+	box(0, 1.08, -39, 9.2, 2.25, 9.5, 0xb2aca2, rubble);
+	box(-0.5, 3.64, -39, 7.2, 4.62, 9.6, slate);
+	for (let i = 0; i < 33; i++)
+		box(
+			-4 + i * 0.22,
+			3.68,
+			-34.17,
+			0.208,
+			4.68,
+			0.15,
+			i % 4 ? copper : 0xb4532b,
+		);
+	glazing(-1.23, 4.5, -34, 7, 1.05);
+	for (const x of [-3.95, -2.6, 1.72]) box(x, 3, -33.98, 0.16, 6, 0.24);
+	// Oversailing glass lookout with a chamfered roof and angled struts
+	box(-2.1, 6.02, -38, 10, 0.45, 8.8, slate);
+	box(-2.1, 6.32, -38, 9.8, 0.26, 8.4, linen);
+	box(-2.1, 7.58, -38.1, 9.45, 2.45, 7.9, slate);
+	glazing(-2.1, 7.64, -34.09, 12, 1.84);
+	box(-2.1, 8.84, -38, 10.5, 0.24, 9.1);
+	box(-2.1, 9, -38, 10.56, 0.12, 9.15, copper);
+	box(-2.1, 9.23, -38, 9.6, 0.34, 8.4, slate);
+	balcony(-2.1, 6.08, -32.94, 10.12);
+	for (const x of [-6.68, -5.32, -3.93, -2.48, -1.03, 0.42, 1.87]) {
+		wire([Math.max(x, -3.96), 2.6, -34.4], [x, 5.9, -33.21], 0.108, iron);
+		box(x, 7.59, -33.82, 0.11, 2.3, 0.2);
+	}
+	// Tall, narrow stair and antenna house with a split roofline
+	box(3.87, 5.48, -38.16, 3.43, 11, 6.6, copper);
+	for (let i = 0; i < 16; i++)
+		box(2.27 + i * 0.21, 5.46, -34.82, 0.037, 10.9, 0.085, 0x782e1a);
+	box(3.87, 10.99, -38, 3.9, 0.32, 7.4, slate);
+	box(3.87, 10.45, -38, 3.5, 0.55, 6.62, linen);
+	glazing(3.86, 9.6, -34.77, 4, 0.85);
+	for (let i = 0; i < 2; i++) glazing(3.92, 2.68 + i * 1.42, -34.72, 2, 0.48);
+	balcony(4, 5.42, -33.65, 3.82);
+	// Vertical weathered station identification panel
+	const sign = document.createElement("canvas");
+	sign.width = 512;
+	sign.height = 512;
+	const ctx = sign.getContext("2d");
+	if (ctx) {
+		ctx.fillStyle = "#9d3f21";
+		ctx.fillRect(0, 0, 512, 512);
+		ctx.textAlign = "center";
+		ctx.fillStyle = "#f3dfb8";
+		ctx.font = "bold 290px Arial";
+		ctx.fillText("07", 256, 327);
+		ctx.font = "bold 46px monospace";
+		ctx.fillText("S T A T I O N", 256, 408);
+		const map = new T.CanvasTexture(sign);
+		map.colorSpace = T.SRGBColorSpace;
+		const plate = new T.Mesh(
+			new T.PlaneGeometry(2.46, 2.46),
+			new T.MeshBasicMaterial({ map }),
+		);
+		plate.position.set(3.91, 7.54, -34.73);
+		group.add(plate);
+	}
+	for (const x of [2.35, 5.43]) {
+		wire([x, 0.24, -34.52], [x, 10.91, -34.52], 0.085, iron);
+		for (let i = 1; i < 10; i++)
+			add(pipe, [x, i, -34.52], [0.12, 0.063, 0.12], linen);
+	}
+	// A vented generator shed and a separate heat exhaust
+	box(-5.28, 1.71, -37, 3.65, 3.56, 5.39, iron);
+	box(-5.28, 3.57, -37, 4, 0.24, 6, copper);
+	for (let j = 0; j < 14; j++)
+		box(-5.21, 1.1 + j * 0.135, -34.28, 2.9, 0.063, 0.21, 0x657170);
+	for (const x of [-7.6, -8.15]) {
+		add(drum, [x, 3.35, -38], [0.232, 6.7, 0.232], iron);
+		for (let i = 0; i < 6; i++)
+			add(drum, [x, 1.6 + i, -38], [0.26, 0.12, 0.26], i > 3 ? copper : slate);
+		wire([x, 2, -38], [-6, 2, -38], 0.19);
+	}
+	// Entry enclosure, canopy, bracing and guide lights
+	box(0, 1.54, -33.75, 3.14, 3.1, 1.24, slate);
+	box(0, 3.15, -33.06, 4.28, 0.19, 2.72, iron);
+	box(0, 3.26, -33.06, 4.39, 0.1, 2.82, copper);
+	for (const side of [-1, 1]) {
+		box(side * 1.47, 1.52, -32.94, 0.19, 3, 0.35, copper);
+		wire([side * 1.5, 1.98, -33], [side * 1.5, 3.1, -31.85], 0.061);
+		box(side * 1.36, 1.84, -32.77, 0.057, 0.57, 0.06, amber, glow);
+	}
+	// Surface-mounted copper utilities and insulated shutoffs at the airlock.
+	for (const sign of [-1, 1]) {
+		for (let i = 0; i < 2; i++) {
+			const x = sign * (1.86 + i * 0.23);
+			wire([x, 0.14, -33.76], [x, 3.76, -33.76], 0.074, i ? linen : copper);
+			wire([x, 3.76, -33.76], [x, 3.76, -34.36], 0.074, i ? linen : copper);
+			for (const y of [0.4, 1.32, 2.24, 3.54])
+				add(pipe, [x, y, -33.76], [0.096, 0.076, 0.096], iron);
+		}
+		box(sign * 1.2, 1.39, -33.04, 0.23, 0.52, 0.19, iron);
+		box(sign * 1.2, 1.5, -32.93, 0.14, 0.051, 0.01, 0x9cffc3, glow);
+		for (const y of [0.22, 0.75, 1.83, 2.26])
+			box(sign * 0.989, y, -33, 0.11, 0.19, 0.08, iron);
+	}
+	const marking = document.createElement("canvas");
+	marking.width = 1024;
+	marking.height = 128;
+	const label = marking.getContext("2d");
+	if (label) {
+		label.fillStyle = "#222a2b";
+		label.fillRect(0, 0, 1024, 128);
+		label.fillStyle = "#ffdfa1";
+		label.font = "bold 75px monospace";
+		label.textAlign = "center";
+		label.fillText("07   /   RADIO RELAY", 512, 90);
+		const texture = new T.CanvasTexture(marking);
+		texture.colorSpace = T.SRGBColorSpace;
+		const nameplate = new T.Mesh(
+			new T.PlaneGeometry(1.97, 0.246),
+			new T.MeshBasicMaterial({ map: texture }),
+		);
+		nameplate.position.set(0, 2.84, -33.105);
+		group.add(nameplate);
+	}
+	const porch = new T.PointLight(0xffb25e, 5.8, 4);
+	porch.position.set(0, 2.57, -32.38);
+	group.add(porch);
+	// Dish bearing and roof utilities
+	add(drum, [-2, 9.67, -39], [1.69, 0.52, 1.69], iron);
+	add(drum, [-2, 10.21, -39], [0.99, 0.88, 0.99], linen);
+	wire([-2.72, 10.35, -39], [-2, 12, -39], 0.19);
+	wire([-1.28, 10.35, -39], [-2, 12, -39], 0.19);
+	for (const x of [-6.44, -5.91, -5.35]) {
+		wire([x, 9, -37.4], [x, 12.8 + (x + 6) * 2, -37.4], 0.038);
+	}
+	for (let i = 0; i < 10; i++) {
+		const y = 11.14 + i * 0.59,
+			w = 0.47 - i * 0.032;
+		for (const side of [-1, 1]) {
+			wire(
+				[4 + side * w, y, -39],
+				[4 + side * (w - 0.032), y + 0.59, -39],
+				0.041,
+				i % 4 < 2 ? copper : linen,
+			);
+			wire(
+				[4 + side * w, y, -39],
+				[4 - side * (w - 0.032), y + 0.59, -39],
+				0.022,
+				iron,
 			);
 		}
-		radial(
-			4.66,
-			7.52,
-			0.49,
-			1.41,
-			i % 7 === 0 ? 0x253338 : i % 3 ? 0xefad60 : 0xffda84,
-			glow,
-		);
-		if (i > 1 && i < 47) radial(5.06, 3.43, 0.085, 5.55, iron);
-		radial(5.42, 7.07, 0.04, 0.8, iron);
-		for (const h of [7.07, 7.48]) radial(5.42, h, 0.73, 0.043, iron);
-		if (i % 4 === 0) radial(5.07, 4.58, 0.48, 0.91, 0x212d2b);
 	}
-	for (const h of [2.9, 3.12, 5.92])
-		add(drum, [0, h, -39], [5.12, 0.11, 5.12], linen);
-	add(cube, [0, 1.46, -33.63], [2.85, 3, 0.91], iron);
+	wire([4, 16.92, -39], [4, 17.93, -39], 0.054);
+	for (let i = 0; i < 3; i++)
+		wire([3.28, 14 + i * 0.88, -39], [4.72, 14 + i * 0.88, -39], 0.04);
+	// Sagging utility lines from the mast
+	for (const x of [-6.44, 5.6]) {
+		const end = x < 0 ? 11.87 : 11.14;
+		const point = (u: number): Point => [
+			4 + (x - 4) * u,
+			15.74 + (end - 15.74) * u - 1.15 * Math.sin(Math.PI * u),
+			-39 + u * 1.6,
+		];
+		for (let j = 0; j < 20; j++)
+			wire(point(j / 20), point((j + 1) / 20), 0.019);
+	}
 	for (const x of [-0.53, 0.53]) {
 		add(cube, [x, 1.17, -33.13], [1.04, 2.34, 0.13], 0x6c786d);
 		add(cube, [x, 1.64, -33.05], [0.68, 0.45, 0.06], 0x17272a);
@@ -432,25 +653,15 @@ export function landscape(stone: T.Texture, trees: T.Texture) {
 			add(cube, [x, 0.34 + j * 0.062, -33.05], [0.65, 0.03, 0.05], iron);
 		add(cube, [x * 0.33, 1, -33.02], [0.06, 0.41, 0.09], linen);
 	}
-	add(cube, [0, 2.65, -33.13], [1.86, 0.095, 0.14], 0xffbd63, 0, glow);
-	for (let j = 0; j < 12; j++) {
-		wire(
-			[3, 8 + j * 0.8, -40],
-			[3, 8.8 + j * 0.8, -40],
-			0.084,
-			j % 2 ? linen : copper,
-		);
-		wire([3, 8 + j * 0.8, -40], [3.55, 8.8 + j * 0.8, -40], 0.024);
-	}
-	wire([3.55, 8, -40], [3.55, 17.6, -40], 0.038);
+	add(cube, [0, 2.65, -33.08], [1.86, 0.095, 0.14], 0xffbd63, 0, glow);
 	const beacon = new T.Mesh(
-		new T.SphereGeometry(0.115),
+		new T.SphereGeometry(0.16),
 		new T.MeshBasicMaterial({ color: 0xff4511 }),
 	);
-	beacon.position.set(3, 17.7, -40);
+	beacon.position.set(4, 18, -39);
 	group.add(beacon);
 	parent = dish;
-	dish.position.set(0, 12, -39);
+	dish.position.set(-2, 12, -39);
 	dish.rotation.z = 0.78;
 	const bowl = new T.LatheGeometry(
 		Array.from(
@@ -476,11 +687,11 @@ export function landscape(stone: T.Texture, trees: T.Texture) {
 			mesh.setMatrixAt(i, matrix);
 			mesh.setColorAt(i, color);
 		});
-		mesh.castShadow = m !== glow;
+		mesh.castShadow = m !== glow && m !== glass;
 		mesh.receiveShadow = true;
 		parent.add(mesh);
 	}
-	return { group, dish, beacon, haze, wind };
+	return { weather: addWeather(group, rand), group, dish, beacon, haze, wind };
 }
 
 function makeMist(group: T.Group, rand: () => number) {
