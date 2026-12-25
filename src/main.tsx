@@ -1,4 +1,4 @@
-import {
+﻿import {
 	Component,
 	lazy,
 	Suspense,
@@ -8,6 +8,16 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { go, useTrip } from "./navigation";
+import {
+	chapters,
+	rooms,
+	projects,
+	pulls,
+	skills,
+	github,
+	email,
+	linkedin,
+} from "./content";
 import "./style.css";
 const World = lazy(() => import("./World"));
 class Guard extends Component<{ children: ReactNode; fail: () => void }> {
@@ -23,31 +33,165 @@ class Guard extends Component<{ children: ReactNode; fail: () => void }> {
 	}
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-function App() {
-	const place = useTrip((s) => s.place);
-	const [lite, setLite] = useState(false);
-	const [ready, setReady] = useState(false);
-	const [still, setStill] = useState(reduced.matches);
-	const [work, setWork] = useState(false);
-	function fallback() {
-		setLite(true);
-		go("reset");
+const url = (i: number) => "#" + (chapters[i]?.toLowerCase() ?? "ridge");
+function Chapter({ room, project }: { room: number; project: number }) {
+	const [skill, select] = useState(0);
+	const p = projects[project];
+	switch (room) {
+		case 0:
+			return (
+				<>
+					<h2>Jaipur Engineering College and Research Centre</h2>
+					<p>
+						I’m studying computer science in Jaipur, with a focus on machine
+						learning and how people use software.
+					</p>
+					<p className="meta">
+						B.Tech · Computer Science &amp; Engineering
+						<br />
+						Class of 2029 · CGPA 8.43 / 10
+					</p>
+					<details>
+						<summary>Beyond the classroom</summary>
+						<p>
+							I’ve solved 480+ programming problems, mostly in Java. I also
+							coordinate outreach for the Aashayein Blood Donation Club at
+							JECRC.
+						</p>
+					</details>
+				</>
+			);
+		case 1:
+			return (
+				<>
+					<div className="tabs">
+						{projects.map((item, i) => (
+							<a
+								key={item.slug}
+								aria-current={i === project ? "page" : undefined}
+								href={"#projects/" + item.slug}
+							>
+								{item.name}
+							</a>
+						))}
+					</div>
+					<h2>{p.title}</h2>
+					<p>{p.summary}</p>
+					<div className="meta">{p.tools}</div>
+					<details>
+						<summary>How it works</summary>
+						<p>{p.detail}</p>
+						<p>{p.limit}</p>
+					</details>
+					<a className="source" href={github + "/" + p.repo}>
+						View repository ↗
+					</a>
+				</>
+			);
+		case 2:
+			return (
+				<>
+					<div className="tabs">
+						{skills.map(([name], i) => (
+							<button
+								type="button"
+								key={name}
+								aria-pressed={skill === i}
+								onClick={() => select(i)}
+							>
+								{name}
+							</button>
+						))}
+					</div>
+					<p>{skills[skill][1]}</p>
+					<a className="source" href={"#projects/" + skills[skill][2]}>
+						See this in a project →
+					</a>
+					<h2>Freelance services</h2>
+					<p>
+						I design responsive websites, build dashboards and integrate
+						document search into web apps.
+					</p>
+				</>
+			);
+		case 3:
+			return (
+				<>
+					<h2>Vicharanashala Lab · IIT Ropar</h2>
+					<p>
+						As an open-source contribution intern, I worked on a literacy and
+						numeracy assessment platform. Maintainers merged four of my changes.
+					</p>
+					{pulls.map(([id, name, detail]) => (
+						<details key={id}>
+							<summary>
+								#{id}　{name}
+							</summary>
+							<p>{detail}</p>
+							<a
+								className="source"
+								href={"https://github.com/vicharanashala/fln/pull/" + id}
+							>
+								Review merged change ↗
+							</a>
+						</details>
+					))}
+				</>
+			);
+		case 4:
+			return (
+				<>
+					<h2>Machine Learning Specialization</h2>
+					<p>
+						Andrew Ng · DeepLearning.AI
+						<br />
+						Coursera
+					</p>
+					<p>
+						My coursework covered supervised learning, neural networks,
+						clustering and recommender systems.
+					</p>
+					<a className="source" href="#projects/lecture">
+						Explore my work with embeddings →
+					</a>
+				</>
+			);
+		case 5:
+			return (
+				<>
+					<h2>Let’s build something together.</h2>
+					<p>
+						I’m open to freelance web projects and machine learning internships.
+						Tell me what you’re building and who it’s for.
+					</p>
+					<a className="primary" href={"mailto:" + email}>
+						{email} ↗
+					</a>
+				</>
+			);
 	}
+}
+function App() {
+	const { place, room, project } = useTrip();
+	const [lite, setLite] = useState(false),
+		[ready, setReady] = useState(false),
+		[still, setStill] = useState(reduced.matches),
+		[menu, setMenu] = useState(false);
+	const moving = place === "crossing",
+		inside = place === "station";
 	useEffect(() => {
 		function key(e: KeyboardEvent) {
 			if (e.key === "Escape") {
-				if (work) setWork(false);
+				if (menu) setMenu(false);
 				else go("back");
 			}
 			if (
 				e.key === "Enter" &&
 				e.target === document.body &&
 				!e.repeat &&
-				!work &&
-				!lite &&
-				ready
+				place === "ridge"
 			)
-				go("enter", still);
+				go("enter", still || lite || !ready);
 		}
 		function change() {
 			setStill(reduced.matches);
@@ -59,8 +203,11 @@ function App() {
 			window.removeEventListener("keydown", key);
 			reduced.removeEventListener("change", change);
 		};
-	}, [work, lite, ready, still]);
-	const moving = place === "crossing";
+	}, [menu, place, still, lite, ready]);
+	function fallback() {
+		setLite(true);
+		if (moving) go("skip");
+	}
 	return (
 		<>
 			{!lite && (
@@ -70,56 +217,83 @@ function App() {
 					</Suspense>
 				</Guard>
 			)}
-			<main className={moving ? "moving" : ""}>
+			<main
+				className={[
+					moving ? "moving" : "",
+					inside ? "inside" : "",
+					lite ? "lite" : "",
+					still ? "still" : "",
+				].join(" ")}
+			>
 				<header>
-					<strong>◉　THE LAST SIGNAL</strong>
-					<nav>
-						<button
-							type="button"
-							onClick={() =>
-								place === "station" ? go("back") : setWork(!work)
-							}
-						>
-							{work || place === "station" ? "Close" : "Work"}
-						</button>
-						<a href="mailto:ekjot2727@gmail.com">Contact ↗</a>
+					<button
+						type="button"
+						className="brand"
+						onClick={() => {
+							setMenu(false);
+							go("reset");
+						}}
+					>
+						◉　Ekjot Singh
+					</button>
+					<button
+						className="menu"
+						type="button"
+						aria-expanded={menu}
+						onClick={() => setMenu(!menu)}
+					>
+						{menu ? "Close" : "Menu"}
+					</button>
+					<nav className={menu ? "open" : ""}>
+						{chapters.map((name, i) => (
+							<a
+								href={url(i)}
+								key={name}
+								aria-current={room === i ? "page" : undefined}
+								onClick={() => setMenu(false)}
+							>
+								{name}
+							</a>
+						))}
 					</nav>
 				</header>
-				<div className="copy" aria-live="polite">
-					{work || place === "station" ? (
+				<section
+					className="copy"
+					key={place + room + ":" + project}
+					aria-live="polite"
+				>
+					{inside ? (
 						<>
-							<small>02 / STATION ARCHIVE</small>
-							<h1>
-								Selected
-								<br />
-								<i>work.</i>
-							</h1>
-							<a href="https://github.com/ekjot9105-commits/DRISHTI">
-								DRISHTI · Computer vision ↗
-							</a>
-							<a href="https://github.com/ekjot9105-commits/rag_based_AI">
-								Lecture assistant · Retrieval ↗
-							</a>
-							<a href="https://github.com/vicharanashala/fln/pull/878">
-								FLN · Open source ↗
-							</a>
-							<button
-								type="button"
-								onClick={() => {
-									setWork(false);
-									go("back");
-								}}
-							>
-								← Back to ridge
-							</button>
+							<small>
+								0{room + 1}　✦　{rooms[room]}
+							</small>
+							<h1>{chapters[room]}</h1>
+							<Chapter room={room} project={project} />
+							{room < 5 && (
+								<div className="steps">
+									<a
+										href={url(room - 1)}
+										aria-label={room ? "Previous chapter" : "Back to ridge"}
+									>
+										←
+									</a>
+									<a className="primary" href={url(room + 1)}>
+										Next · {chapters[room + 1]}　→
+									</a>
+								</div>
+							)}
 						</>
 					) : moving ? (
-						<button type="button" onClick={() => go("skip")}>
+						<button
+							type="button"
+							className="primary"
+							onClick={() => go("skip")}
+						>
 							Skip crossing →
 						</button>
 					) : (
 						<>
-							<small>01 / MOUNTAIN RIDGE</small>
+							<small>The Last Signal　✦　Station 07</small>
 							<h1>
 								Ekjot
 								<br />
@@ -133,34 +307,45 @@ function App() {
 							<button
 								type="button"
 								className="primary"
-								onClick={() => (lite ? setWork(true) : go("enter", still))}
-								disabled={!lite && !ready}
+								disabled={!ready && !lite}
+								onClick={() => go("enter", still || lite)}
 							>
 								{lite
-									? "View work"
+									? "Explore portfolio"
 									: ready
-										? "Enter station　 →"
+										? "Enter station　→"
 										: "Loading world…"}
 							</button>
 						</>
 					)}
-				</div>
-				<footer>
-					{lite ? (
-						<span>Lightweight view</span>
-					) : (
-						<>
-							<button
-								type="button"
-								onClick={() => {
-									setWork(false);
-									go("reset");
-								}}
-							>
-								{moving ? "← Back" : "Reset view"}
-							</button>
-							<span>{moving ? "CROSSING" : "DRAG TO LOOK"}</span>
-						</>
+				</section>
+				{room === 5 && (
+					<footer>
+						<div>
+							<strong>Ekjot Singh</strong>
+							<br />© 2026 · Jaipur, India
+						</div>
+						<a href={github}>GitHub ↗</a>
+						<a href={linkedin}>LinkedIn ↗</a>
+						<a href={"mailto:" + email}>Email ↗</a>
+						<a href="#ridge">Back to ridge ↑</a>
+					</footer>
+				)}
+				<div className="controls">
+					<button type="button" onClick={() => go("reset")}>
+						{moving ? "← Back" : inside ? "← Back to ridge" : "Reset view"}
+					</button>
+					{!lite && (
+						<button
+							type="button"
+							aria-pressed={!still}
+							onClick={() => {
+								setStill(!still);
+								if (moving) go("skip");
+							}}
+						>
+							Motion {still ? "off" : "on"}
+						</button>
 					)}
 					<button
 						type="button"
@@ -173,9 +358,10 @@ function App() {
 					>
 						{lite ? "Try 3D" : "Lightweight view"}
 					</button>
-				</footer>
+				</div>
 			</main>
 		</>
 	);
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = document.getElementById("root");
+if (root) createRoot(root).render(<App />);

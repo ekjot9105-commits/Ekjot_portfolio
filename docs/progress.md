@@ -25,3 +25,9 @@ Production build, navigation unit test, Chrome at 1440×900 and 390×844 and dis
 Rebuilt the cylindrical station as an offset lookout, antenna house and generator shed. Added warm glazing, service conduits, a lit porch, an articulated flock, exhaust and pollen. A textured 3D ridge adds parallax in front of the distant mountain panorama. Reduced motion freezes atmospheric animation.
 
 The production build, navigation test, Chrome desktop and portrait journeys and no-WebGL fallback passed. Preview at 1088 × 680 sampled about 83 draw calls and 548k triangles. Real phone performance remains untested. Four existing lint warnings and the large lazy bundle advisory remain. Phase 3 camera work has not begun.
+
+## Station chapters
+
+The bridge now leads to a continuous 3D gallery with six viewpoints. Explore [Education](views/education.png), [Projects](views/projects.png), [Skills](views/skills.png), [Experience](views/experience.png), [Certifications](views/certifications.png) and [Contact](views/contact.png). The valley outside is generated artwork encoded as WebP. Exhibit diagrams illustrate workflows and do not represent live product output. Project routes such as #projects/lecture support direct visits.
+
+Production build, navigation unit test and all five Chrome tests passed, including 1440×900 and 390×844 emulation, direct links, history and no WebGL. Physical phone performance remains unverified. Two CSS specificity warnings and a bundle-size advisory remain. The gallery is an initial implementation of later content phases. The continuous doorway animation, independent rooms and live product demonstrations remain future work.

@@ -9,19 +9,19 @@ for (const width of [1440, 390])
 		await page.screenshot({ path: "test-results/ridge" + width + ".png" });
 		await page.keyboard.press("Enter");
 		await page.getByText("Skip crossing", { exact: false }).click();
-		await page.getByText("Back to ridge", { exact: false }).click();
+		await page.getByRole("button", { name: /Back to ridge/ }).click();
 		await enter.click();
 		await page.keyboard.press("Escape");
 		await enter.click();
-		await expect(page.getByText("DRISHTI", { exact: false })).toBeVisible({
+		await expect(page.getByRole("heading", { name: "Education" })).toBeVisible({
 			timeout: 17000,
 		});
 		await page.waitForTimeout(500);
 		await page.screenshot({ path: "test-results/end" + width + ".png" });
-		await page.getByText("Reset view").click();
+		await page.getByRole("button", { name: /Back to ridge/ }).click();
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		await enter.click();
-		await expect(page.getByText("DRISHTI", { exact: false })).toBeVisible({
+		await expect(page.getByRole("heading", { name: "Education" })).toBeVisible({
 			timeout: 1500,
 		});
 	});
@@ -30,7 +30,46 @@ test("no WebGL", async ({ page }) => {
 		HTMLCanvasElement.prototype.getContext = () => null;
 	});
 	await page.goto("/");
-	await page.getByText("View work").click();
-	await expect(page.getByText("DRISHTI", { exact: false })).toBeVisible();
-	await expect(page.locator('a[href^="mailto:"]')).toBeVisible();
+	await page.getByText("Explore portfolio").click();
+	await expect(page.getByRole("heading", { name: "Education" })).toBeVisible();
+	await page.locator('nav a[href="#contact"]').click();
+	await expect(page.locator("footer")).toBeVisible();
 });
+for (const width of [1440, 390])
+	test("chapter routes " + width, async ({ page }) => {
+		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+		await page.goto("/#projects/lecture");
+		await expect(
+			page.getByText("A teaching assistant for recorded lectures"),
+		).toBeVisible();
+		await page.getByText("How it works").click();
+		await expect(page.getByText(/The pipeline turns/)).toBeVisible();
+		await page.getByText("Lexora", { exact: true }).click();
+		await expect(page).toHaveURL(/#projects\/lexora/);
+		await page.goBack();
+		await expect(
+			page.getByText("A teaching assistant for recorded lectures"),
+		).toBeVisible();
+		for (const title of [
+			"Education",
+			"Projects",
+			"Skills",
+			"Experience",
+			"Certifications",
+			"Contact",
+		]) {
+			if (width === 390) await page.getByText("Menu", { exact: true }).click();
+			await page.locator("nav").getByText(title, { exact: true }).click();
+			await expect(
+				page.getByRole("heading", { name: title, exact: true }),
+			).toBeVisible();
+			expect(
+				await page
+					.locator("section")
+					.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+			).toBeTruthy();
+		}
+		await expect(page.locator("footer a")).toHaveCount(4);
+		await page.locator('footer a[href="#ridge"]').click();
+		await expect(page.getByText(/Enter station/)).toBeVisible();
+	});

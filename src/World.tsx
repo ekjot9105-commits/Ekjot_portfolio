@@ -1,5 +1,6 @@
+import Gallery from "./Gallery";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { Vector3, PerspectiveCamera, MathUtils } from "three";
 import { go, useTrip } from "./navigation";
 type Props = { still: boolean; ready: () => void; fail: () => void };
@@ -46,6 +47,7 @@ function Terrain({ still }: { still: boolean }) {
 	stone.colorSpace = trees.colorSpace = SRGBColorSpace;
 	const scene = useMemo(() => landscape(stone, trees), [stone, trees]);
 	useFrame(({ clock }) => {
+		if (useTrip.getState().place === "station") return;
 		scene.weather(still ? 0 : clock.elapsedTime);
 		scene.haze.position.x = still ? 0 : Math.sin(clock.elapsedTime * 0.042) * 9;
 		scene.wind.value = still ? 0 : clock.elapsedTime * 1.7;
@@ -72,8 +74,8 @@ function Terrain({ still }: { still: boolean }) {
 				shadow-normalBias={0.026}
 				shadow-bias={-0.00012}
 				position={[41, 27, -7]}
-				intensity={2.65}
-				color="#ffcf95"
+				intensity={3.15}
+				color="#ffda9c"
 			/>
 			<primitive object={target} />
 			<fog attach="fog" args={["#517384", 36, 320]} />
@@ -151,11 +153,15 @@ function Rig({ still, fail }: Props) {
 			);
 		if (!(camera instanceof PerspectiveCamera)) return;
 		const { place } = useTrip.getState();
+		if (place === "station") {
+			t.current = 0;
+			return;
+		}
 		if (place === "crossing") {
 			offset.current = [0, 0];
 			t.current = Math.min(1, t.current + Math.min(dt, 0.1) / 4);
 			if (t.current === 1) go("skip");
-		} else t.current = place === "ridge" ? 0 : 1;
+		} else t.current = 0;
 		const u = t.current * t.current * (3 - 2 * t.current);
 		const i = u < 0.2 ? 0 : u < 0.78 ? 1 : 2;
 		const a = [0, 0.2, 0.78, 1];
@@ -179,6 +185,7 @@ function Rig({ still, fail }: Props) {
 	return null;
 }
 export default function World(props: Props) {
+	const inside = useTrip((s) => s.place === "station");
 	if (!supported) throw Error();
 	return (
 		<Canvas
@@ -191,7 +198,14 @@ export default function World(props: Props) {
 				props.ready();
 			}}
 		>
-			<Terrain still={props.still} />
+			<group visible={!inside}>
+				<Terrain still={props.still} />
+			</group>
+			{inside && (
+				<Suspense fallback={null}>
+					<Gallery still={props.still} />
+				</Suspense>
+			)}
 			<Rig {...props} />
 		</Canvas>
 	);
