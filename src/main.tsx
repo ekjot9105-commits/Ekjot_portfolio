@@ -1,4 +1,5 @@
-﻿import {
+import { Inquiry, Guide, Ambience } from "./Station";
+import {
 	Component,
 	lazy,
 	Suspense,
@@ -19,6 +20,7 @@ import {
 	linkedin,
 } from "./content";
 import "./style.css";
+import { Archive } from "./Archive";
 const World = lazy(() => import("./World"));
 class Guard extends Component<{ children: ReactNode; fail: () => void }> {
 	state = { failed: false };
@@ -76,6 +78,7 @@ function Chapter({ room, project }: { room: number; project: number }) {
 						))}
 					</div>
 					<h2>{p.title}</h2>
+					<Archive project={project} />
 					<p>{p.summary}</p>
 					<div className="meta">{p.tools}</div>
 					<details>
@@ -164,9 +167,7 @@ function Chapter({ room, project }: { room: number; project: number }) {
 						I’m open to freelance web projects and machine learning internships.
 						Tell me what you’re building and who it’s for.
 					</p>
-					<a className="primary" href={"mailto:" + email}>
-						{email} ↗
-					</a>
+					<Inquiry />
 				</>
 			);
 	}
@@ -181,6 +182,7 @@ function App() {
 		inside = place === "station";
 	useEffect(() => {
 		function key(e: KeyboardEvent) {
+			if (document.querySelector("dialog[open]")) return;
 			if (e.key === "Escape") {
 				if (menu) setMenu(false);
 				else if (intro) settle();
@@ -234,8 +236,13 @@ function App() {
 				{intro && (
 					<div className={"film scene" + room} key={room}>
 						<div>
-							<small>Station 07 / 0{room + 1}</small>
+							<small>Station 07???0{room + 1} / 06</small>
 							<strong>{rooms[room]}</strong>
+							<div className="route">
+								{rooms.map((n, i) => (
+									<span key={n} className={i <= room ? "lit" : ""} />
+								))}
+							</div>
 						</div>
 						<button type="button" onClick={settle}>
 							Skip to {chapters[room]} →
@@ -339,7 +346,16 @@ function App() {
 					) : (
 						<>
 							<small>The Last Signal　✦　Station 07</small>
-							<h1>
+							<h1
+								className="signature"
+								onPointerMove={(e) => {
+									const el = e.currentTarget;
+									el.style.setProperty(
+										"--spot",
+										e.clientX - el.getBoundingClientRect().left + "px",
+									);
+								}}
+							>
 								Ekjot
 								<br />
 								<i>Singh.</i>
@@ -361,8 +377,15 @@ function App() {
 										? "Enter station　→"
 										: "Loading world…"}
 							</button>
+							<div className="shortcuts">
+								<a href="#projects">View work</a>
+								<a href="#contact">Hire me</a>
+								<a href="/Ekjot-Singh.pdf" target="_blank" rel="noreferrer">
+									Résumé ↗
+								</a>
+							</div>
 						</>
-					)}
+					)}{" "}
 				</section>
 				{room === 5 && (
 					<footer>
@@ -380,6 +403,7 @@ function App() {
 					<button type="button" onClick={() => go("reset")}>
 						{moving ? "← Back" : inside ? "← Back to ridge" : "Reset view"}
 					</button>
+					<Ambience />
 					{!lite && (
 						<button
 							type="button"
@@ -405,6 +429,7 @@ function App() {
 					</button>
 				</div>
 			</main>
+			{!moving && !lite && <Guide room={room} intro={intro} />}
 		</>
 	);
 }
