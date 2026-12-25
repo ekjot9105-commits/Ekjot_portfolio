@@ -207,6 +207,42 @@ export function craft() {
 			0.14,
 			ivory,
 		);
+		// Side-facing attitude jets, heat shields and nacelle service lines.
+		for (const z of [1.22, 1.36]) {
+			add(
+				new T.CylinderGeometry(0.071, 0.043, 0.18, 12),
+				iron,
+				side * 1.05,
+				0,
+				z,
+				(-side * Math.PI) / 2,
+			);
+			add(
+				new T.CylinderGeometry(0.048, 0.048, 0.012, 12),
+				carbon,
+				side * 1.144,
+				0,
+				z,
+				(-side * Math.PI) / 2,
+			);
+		}
+		for (let k = 0; k < 3; k++) {
+			const x = side * (0.54 + k * 0.072);
+			tube(x, 0.267, 0.82, 0.022, 1.12, k === 1 ? copper : iron);
+			for (const z of [0.39, 1.18]) tube(x, 0.267, z, 0.03, 0.062, ivory);
+		}
+		for (let k = 0; k < 6; k++) {
+			const x = side * (1.18 + k * 0.15);
+			box(
+				x,
+				0.099,
+				0.53 + k * 0.158,
+				0.123,
+				0.012,
+				0.14,
+				k % 2 ? 0x47556b : 0x293649,
+			);
+		}
 		const x = side * 0.8;
 		tube(x, 0, 0.34, 0.15, 2.3, iron, 0.34);
 		for (let j = 0; j < 17; j++) {
@@ -304,13 +340,18 @@ export function craft() {
 				`
  #include <roughnessmap_fragment>
  vec2 panel=plating.xz+plating.y*vec2(.34,.67);
- vec2 tile=fract(panel*vec2(5.,3.));
+ vec2 grid=panel*vec2(4.,2.4);
+ grid.y+=.33*floor(grid.x);
+ vec2 tile=fract(grid);
  vec2 dist=min(tile,1.-tile);
- float seam=1.-smoothstep(.002,.014,min(dist.x,dist.y));
+ float aa=clamp(length(fwidth(panel))*2.,.004,.1);
+ float seam=(1.-smoothstep(.0,.019+aa,min(dist.x,dist.y)))*(.016/(aa+.016));
+ float rivet=1.-smoothstep(.012,.024+aa,length(dist-.065));
+ float alloy=fract(sin(dot(floor(grid),vec2(41.1,29.7)))*893.);
  float grit=fract(sin(dot(floor(panel*vec2(489.,84.)),vec2(34.1,93.7)))*3212.);
  float heat=smoothstep(1.16,2.02,plating.z);
  roughnessFactor=.31+.28*grit+.19*seam+.13*heat;
- diffuseColor.rgb*=vec3(1.,1.-heat*.17,1.-heat*.29)*(.86+.16*grit-.33*seam);
+ diffuseColor.rgb*=vec3(1.,1.-heat*.17,1.-heat*.29)*(.84+.085*grit+.12*alloy-.52*seam-.32*rivet);
  `,
 			);
 	};
@@ -421,6 +462,55 @@ export function facility(id: number) {
 		}
 	if (id === 6)
 		add(new T.TorusGeometry(1.88, 0.044, 8, 64), copper, 0, 0, 0.91);
+	// Mission hardware shares a pressure spine but changes the silhouette.
+	if (id === 1) {
+		// Observatory with a baffled optical barrel
+		tube(0, 0, 2.03, 0.55, 1.12, iron, 0.78);
+		tube(0, 0, 2.6, 0.79, 0.09, ivory);
+		tube(0, 0, 2.66, 0.69, 0.045, blue);
+		for (const y of [-1, 1]) tube(0, y * 1.79, 0, 0.26, 1.32, ivory);
+	} else if (id === 2) {
+		// Transfer pods bridging the twin habitat wheels
+		for (let k = 0; k < 6; k++) {
+			const a = (k * tau) / 6,
+				x = radius * Math.cos(a),
+				y = radius * Math.sin(a);
+			tube(x, y, 0, 0.18, 1.92, ivory);
+			for (const z of [-0.48, 0, 0.48]) tube(x, y, z, 0.19, 0.065, iron);
+		}
+	} else if (id === 3) {
+		// Layered solar heat shield
+		for (let k = 0; k < 4; k++)
+			tube(0, 0, 1.7 + k * 0.11, 1.36 - 0.16 * k, 0.066, k % 2 ? copper : iron);
+	} else if (id === 4) {
+		// Paired freight gantries
+		for (const side of [-1, 1]) {
+			box(0, side * 0.63, 0, 4.4, 0.09, 0.11, iron);
+			for (let k = -2; k <= 2; k++) {
+				tube(k * 0.93, side * 1.05, 0, 0.34, 1.76, ivory);
+				tube(k * 0.93, side * 1.05, 0.76, 0.36, 0.18, copper);
+				box(k * 0.93, side * 0.74, 0, 0.18, 0.44, 0.22, iron);
+			}
+		}
+	} else if (id === 5) {
+		for (let k = 0; k < 3; k++) {
+			const a = (tau * k) / 3;
+			box(1.43 * Math.cos(a), 1.43 * Math.sin(a), 0, 0.21, 0.22, 3.8, ivory, a);
+		}
+	} else {
+		for (const side of [-1, 1]) {
+			tube(side * 2.75, 0, 0, 0.13, 1.5, iron);
+			add(
+				new T.SphereGeometry(0.65, 24, 10, 0, tau, 0, 1.4).scale(1, 0.38, 1),
+				ivory,
+				side * 2.75,
+				0,
+				0.8,
+				0,
+				-Math.PI / 2,
+			);
+		}
+	}
 	const mesh = finish();
 	mesh.rotation.set(0.47, -0.63, 0.32);
 	return mesh;

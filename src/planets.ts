@@ -15,8 +15,8 @@ export function planet(i: number, maps: T.Texture[]) {
 	const r = sizes[i];
 	const body = new T.Group();
 	body.position.set(
-		i * gap + [10, 10, 12, 11, 12, 9, 11][i],
-		[-2, -1, -6, 3, -7, 2, -3][i],
+		i * gap + [10, 10, 12, 11, 12, 8, 11][i],
+		[-2, -1, -6, 3, -7, -1, -3][i],
 		[2, 5, 6].includes(i) ? -18 : -10,
 	);
 	const uniforms = {
@@ -47,18 +47,28 @@ export function planet(i: number, maps: T.Texture[]) {
  vec2 q=st+vec2(.003*t,0.);
  float rock=texture2D(moon,q).r;
  float dust=texture2D(cloud,q+vec2(t*.0027,0.)).b;
+ // Resolve sun-facing ridges from the surface height gradient.
+ float height=kind==0.?texture2D(cloud,q).r:rock;
+ vec3 slope=dFdx(height)*cross(dFdy(n),n)+dFdy(height)*cross(n,dFdx(n));
+ float relief=dot(slope,sun)/max(.000001,length(cross(dFdx(n),dFdy(n))));
+ if(kind!=3. && kind!=5.)d+=clamp(relief*.003,-.135,.135)*smoothstep(-.15,.22,d);
  vec3 col;
  if(kind==0.){
  vec3 land=texture2D(day,q).rgb;
  float ocean=texture2D(cloud,q).g;
  vec3 base=mix(pow(land,vec3(1.75)),vec3(.006,.075,.19),ocean*.58);
+ float shade=texture2D(cloud,q+vec2(t*.0027-.0016,.001)).b;
+ base*=1.-.28*shade;
  base=mix(base,vec3(.91,.94,1.),smoothstep(.04,.92,dust));
  col=base*(.025+1.5*max(0.,d))+pow(texture2D(night,q).rgb,vec3(1.7))*(1.-smoothstep(-.23,.08,d))*1.85;
  col+=vec3(.98,.76,.5)*ocean*pow(max(0.,dot(n,normalize(v+sun))),34.);
  }else if(kind==3.){
  col=mix(vec3(.77,.046,.001),vec3(1.,.87,.4),rock*.81+dust*.42)+.25*edge;
  }else{
- float stripes=.5+.5*sin(st.y*130.+dust*2.+rock);
+ float latitude=st.y+.014*dust+.006*rock;
+ float stripes=.5+.28*sin(latitude*130.)+.14*sin(latitude*453.)+.08*sin(latitude*810.);
+ if(kind==4.)rock=mix(rock,.87,smoothstep(.22,.42,abs(st.y-.5)+dust*.1));
+ if(kind==2.)rock*=.79+.34*texture2D(moon,q*3.).r;
  float grain=kind==5.?stripes*.4+rock*.6:pow(rock,1.32)+dust*.19;
  col=mix(hue,vec3(1.),grain*.47)*grain*(.023+max(0.,d)*1.75);
  }
@@ -101,9 +111,12 @@ export function planet(i: number, maps: T.Texture[]) {
 				transparent: true,
 				depthWrite: false,
 				uniforms: { r: { value: r }, hue: uniforms.hue },
-				vertexShader: `varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-				fragmentShader: `varying vec3 p;uniform float r;uniform vec3 hue,occluder;
+				vertexShader: `varying vec3 p,offset;void main(){p=position;offset=mat3(modelMatrix)*p;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+				fragmentShader: `varying vec3 p,offset;uniform float r;uniform vec3 hue,occluder;
  void main(){float d=length(p)/r;float f=.48+.2*sin(d*78.)+.15*sin(d*389.)+.11*cos(d*1100.);
+ vec3 sun=normalize(vec3(-.78,.53,-.43));
+ float along=dot(offset,sun);
+ if(along<0.)f*=mix(.09,1.,smoothstep(.95,1.06,length(offset-sun*along)/r));
  gl_FragColor=vec4(mix(hue,vec3(1.),.44),f*smoothstep(1.22,1.45,d)*(1.-smoothstep(1.86,2.04,d))*smoothstep(.008,.026,abs(d-1.78)));}`,
 			}),
 		);
