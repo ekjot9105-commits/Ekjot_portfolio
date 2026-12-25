@@ -1,0 +1,145 @@
+* {
+	box-sizing: border-box;
+}
+body {
+	font:
+		16px Arial,
+		sans-serif;
+}
+#root {
+	height: 100dvh;
+	background: linear-gradient(#518898, #ffdfaf 48%, #173733);
+	overflow: hidden;
+}
+canvas {
+	touch-action: none;
+	cursor: grab;
+}
+main {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: 5vh 6vw;
+	pointer-events: none;
+	background:
+		linear-gradient(90deg, #03191bf5, transparent 65%),
+		linear-gradient(#071d2066, transparent 20%, transparent 75%, #01191ce0);
+}
+.moving {
+	background: linear-gradient(transparent 70%, #061818cc);
+}
+header,
+footer,
+nav {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 2vw;
+}
+small,
+strong,
+footer span {
+	font: bold 12px monospace;
+	letter-spacing: 0.14em;
+}
+small,
+i {
+	color: #ffb476;
+}
+button,
+a {
+	pointer-events: auto;
+	color: inherit;
+	font:
+		600 15px Arial,
+		sans-serif;
+	text-decoration: none;
+	border: none;
+	background: none;
+	padding: 10px 0;
+	cursor: pointer;
+	display: block;
+	width: fit-content;
+}
+a:hover,
+button:hover {
+	color: #ffb476;
+}
+nav a,
+.primary {
+	border-radius: 40px;
+	padding: 14px 23px;
+	background: #0b2828;
+}
+.primary {
+	background: #ffb476;
+	color: #102524;
+	margin-top: 25px;
+}
+.primary:hover {
+	background: white;
+	color: black;
+}
+h1 {
+	font:
+		normal min(10vw, 15vh) / 0.84 Georgia,
+		serif;
+	letter-spacing: -0.07em;
+	margin: 0.22em 0;
+}
+p {
+	font-size: 18px;
+	line-height: 1.5;
+}
+footer span {
+	font-size: 10px;
+}
+@media (max-aspect-ratio: 0.95) {
+	main {
+		background: linear-gradient(#09222270, transparent 20%, #061c1cf5 66%);
+		padding: 3vh 5vw;
+	}
+	.copy {
+		margin-top: auto;
+		margin-bottom: 4vh;
+	}
+	h1 {
+		font-size: min(19vw, 10vh);
+	}
+	strong,
+	small {
+		font-size: 10px;
+	}
+	button,
+	a {
+		font-size: 14px;
+	}
+	nav a {
+		padding: 10px;
+	}
+	footer span {
+		display: none;
+	}
+	p {
+		font-size: 16px;
+	}
+}
+@media (max-height: 540px) {
+	main {
+		overflow: auto;
+		pointer-events: auto;
+		padding-block: 8px;
+	}
+	h1 {
+		font-size: 42px;
+	}
+	h1 br {
+		display: none;
+	}
+	p,
+	.primary {
+		margin: 6px 0;
+	}
+}

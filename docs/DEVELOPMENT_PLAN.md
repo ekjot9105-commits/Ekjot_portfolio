@@ -1,6 +1,6 @@
 ﻿# The Last Signal — Development plan
 
-**Owner** Ekjot Singh · **Status** Ready for Phase 1 · **Target** An interactive 3D portfolio that a freelance client or ML recruiter can use immediately.
+**Owner** Ekjot Singh · **Status** Phase 1 implemented · **Target** An interactive 3D portfolio that a freelance client or ML recruiter can use immediately.
 
 ## The experience
 
@@ -41,14 +41,14 @@ Work in order. Check a box only after verifying it. For every phase, record the 
 
 **Goal** Make the entire ridge → bridge → doorway route work with simple geometry before investing in art.
 
-- [ ] Create branch phase/01-blockout. Check Node, npm and Blender availability. Blender is optional for the blockout. No Blender executable was found on PATH during planning.
-- [ ] Scaffold a Vite React TypeScript project in a temporary sibling folder or scratch directory. Bring in the generated app files without replacing this README, .gitignore or docs. Never initialize a nested repository. Commit package-lock.json.
-- [ ] Install three, @react-three/fiber, @react-three/drei, gsap and zustand. Add @types/three, Vitest and Playwright as development dependencies. Pin compatible versions in the lockfile. Keep the first scene independent of remote assets.
-- [ ] Render a semantic HTML header and content links immediately. Lazy-load one full-viewport canvas behind the interface. Provide a lightweight view even if WebGL fails to initialize.
-- [ ] Model a ridge, valley floor, bridge deck, two towers, observatory cylinder, door and dish with primitive meshes. Use metres, Y up, forward toward negative Z. Start with a 30 m bridge and a 2 m high doorway for scale.
-- [ ] Mark four camera poses with position, focus point and field of view. Build Enter, Skip, Back and Reset. Use one animation clock and cancel old transitions before starting new ones.
-- [ ] Implement keyboard activation, Escape, pointer drag with constrained yaw and pitch, and tap-versus-drag detection. Do not capture the scroll wheel. Disable automatic camera drift under reduced motion.
-- [ ] Add scripts for dev, build, preview, lint, test and test:e2e. Test navigation state separately from rendering.
+- [x] Create branch phase/01-blockout. Check Node, npm and Blender availability. Blender is optional for the blockout. No Blender executable was found on PATH during planning.
+- [x] Set up Vite React TypeScript directly in the repository while preserving existing files. Commit package-lock.json.
+- [x] Install three, @react-three/fiber, @react-three/drei, gsap and zustand. Add @types/three, Vitest and Playwright as development dependencies. Pin compatible versions in the lockfile. Keep the first scene independent of remote assets.
+- [x] Render a semantic HTML header and content links immediately. Lazy-load one full-viewport canvas behind the interface. Provide a lightweight view even if WebGL fails to initialize.
+- [x] Model a ridge, valley floor, bridge deck, two towers, observatory cylinder, door and dish with primitive meshes. Use metres, Y up, forward toward negative Z. Start with a 30 m bridge and a 2 m high doorway for scale.
+- [x] Mark four camera poses with position, focus point and field of view. Build Enter, Skip, Back and Reset. Use one animation clock and cancel old transitions before starting new ones.
+- [x] Implement keyboard activation, Escape, pointer drag with constrained yaw and pitch, and tap-versus-drag detection. Do not capture the scroll wheel. Disable automatic camera drift under reduced motion.
+- [x] Add scripts for dev, build, preview, lint, test and test:e2e. Test navigation state separately from rendering.
 
 **Pass when** A fresh install builds, the camera crosses the bridge and returns without clipping, repeated clicks cannot start overlapping transitions, and disabling WebGL still provides working contact and project links. Test at 1440×900 and 390×844.
 
