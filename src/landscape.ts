@@ -561,7 +561,12 @@ diffuseColor.rgb+=vec3(.08,.13,.14)*smoothstep(.67,.78,pane.y);`,
 		wire([x, 2, -38], [-6, 2, -38], 0.19);
 	}
 	// Entry enclosure, canopy, bracing and guide lights
-	box(0, 1.54, -33.75, 3.14, 3.1, 1.24, slate);
+	for (const side of [-1, 1])
+		box(side * 1.34, 1.54, -33.74, 0.53, 3.1, 1.13, slate);
+	box(0, 2.72, -33.74, 2.28, 0.78, 1.13, slate);
+	box(0, 1.2, -34, 2.45, 2.48, 0.05, 0xffdf9c, glow);
+	for (const side of [-1, 1])
+		box(side * 1.055, 1.16, -33.57, 0.045, 2.32, 0.82, 0x975626, metal);
 	box(0, 3.15, -33.06, 4.28, 0.19, 2.72, iron);
 	box(0, 3.26, -33.06, 4.39, 0.1, 2.82, copper);
 	for (const side of [-1, 1]) {
@@ -646,13 +651,17 @@ diffuseColor.rgb+=vec3(.08,.13,.14)*smoothstep(.67,.78,pane.y);`,
 		for (let j = 0; j < 20; j++)
 			wire(point(j / 20), point((j + 1) / 20), 0.019);
 	}
+	const doors = [new T.Group(), new T.Group()];
+	group.add(...doors);
 	for (const x of [-0.53, 0.53]) {
+		parent = doors[x < 0 ? 0 : 1];
 		add(cube, [x, 1.17, -33.13], [1.04, 2.34, 0.13], 0x6c786d);
 		add(cube, [x, 1.64, -33.05], [0.68, 0.45, 0.06], 0x17272a);
 		for (let j = 0; j < 7; j++)
 			add(cube, [x, 0.34 + j * 0.062, -33.05], [0.65, 0.03, 0.05], iron);
 		add(cube, [x * 0.33, 1, -33.02], [0.06, 0.41, 0.09], linen);
 	}
+	parent = group;
 	add(cube, [0, 2.65, -33.08], [1.86, 0.095, 0.14], 0xffbd63, 0, glow);
 	const beacon = new T.Mesh(
 		new T.SphereGeometry(0.16),
@@ -691,7 +700,15 @@ diffuseColor.rgb+=vec3(.08,.13,.14)*smoothstep(.67,.78,pane.y);`,
 		mesh.receiveShadow = true;
 		parent.add(mesh);
 	}
-	return { weather: addWeather(group, rand), group, dish, beacon, haze, wind };
+	return {
+		doors,
+		weather: addWeather(group, rand),
+		group,
+		dish,
+		beacon,
+		haze,
+		wind,
+	};
 }
 
 function makeMist(group: T.Group, rand: () => number) {

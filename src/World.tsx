@@ -15,7 +15,13 @@ import {
 	MirroredRepeatWrapping,
 } from "three";
 import { landscape } from "./landscape";
-function Terrain({ still }: { still: boolean }) {
+function Terrain({
+	still,
+	progress,
+}: {
+	still: boolean;
+	progress: { current: number };
+}) {
 	const sky = useLoader(TextureLoader, "/alpine.png");
 	sky.colorSpace = SRGBColorSpace;
 	sky.wrapS = MirroredRepeatWrapping;
@@ -45,9 +51,14 @@ function Terrain({ still }: { still: boolean }) {
 		"/trees.webp",
 	]);
 	stone.colorSpace = trees.colorSpace = SRGBColorSpace;
+	const valley = useLoader(TextureLoader, "/valley.webp");
+	valley.colorSpace = SRGBColorSpace;
 	const scene = useMemo(() => landscape(stone, trees), [stone, trees]);
 	useFrame(({ clock }) => {
 		if (useTrip.getState().place === "station") return;
+		const opening = MathUtils.smoothstep(progress.current, 0.716, 0.882);
+		scene.doors[0].position.x = -1.09 * opening;
+		scene.doors[1].position.x = 1.09 * opening;
 		scene.weather(still ? 0 : clock.elapsedTime);
 		scene.haze.position.x = still ? 0 : Math.sin(clock.elapsedTime * 0.042) * 9;
 		scene.wind.value = still ? 0 : clock.elapsedTime * 1.7;
@@ -79,6 +90,10 @@ function Terrain({ still }: { still: boolean }) {
 			/>
 			<primitive object={target} />
 			<fog attach="fog" args={["#517384", 36, 320]} />
+			<mesh position={[0, 1.19, -33.95]}>
+				<planeGeometry args={[4.28, 2.43]} />
+				<meshBasicMaterial map={valley} />
+			</mesh>
 			<primitive object={scene.group} />
 		</>
 	);
@@ -87,12 +102,15 @@ const poses = [
 	[6, 6, 10, -13.8, 5.4, -32, 44],
 	[0, 1.8, 0, 0, 4, -31, 57],
 	[0, 1.7, -23, 0, 2, -34, 58],
-	[0, 1.55, -31, -0.8, 1.3, -34, 52],
+	[0, 1.55, -31, 0, 1.32, -38, 52],
 ];
-function Rig({ still, fail }: Props) {
+function Rig({
+	still,
+	fail,
+	progress: t,
+}: Props & { progress: { current: number } }) {
 	const gl = useThree((s) => s.gl);
-	const t = useRef(0),
-		offset = useRef([0, 0]);
+	const offset = useRef([0, 0]);
 	useEffect(() => {
 		offset.current = [0, 0];
 		const el = gl.domElement;
@@ -159,10 +177,14 @@ function Rig({ still, fail }: Props) {
 		}
 		if (place === "crossing") {
 			offset.current = [0, 0];
-			t.current = Math.min(1, t.current + Math.min(dt, 0.1) / 4);
-			if (t.current === 1) go("skip");
+			t.current = Math.min(1, t.current + Math.min(dt, 0.1) / 5.65);
+			if (t.current === 1) {
+				go("skip", false, true);
+				return;
+			}
 		} else t.current = 0;
-		const u = t.current * t.current * (3 - 2 * t.current);
+		const phase = Math.min(1, t.current / 0.735);
+		const u = phase * phase * (3 - 2 * phase);
 		const i = u < 0.2 ? 0 : u < 0.78 ? 1 : 2;
 		const a = [0, 0.2, 0.78, 1];
 		const k = (u - a[i]) / (a[i + 1] - a[i]);
@@ -170,7 +192,12 @@ function Rig({ still, fail }: Props) {
 			MathUtils.lerp(v, poses[i + 1][j], k),
 		);
 		const phone = camera.aspect < 0.95;
-		camera.position.set(phone ? x * 0.22 : x, y, z);
+		const through = MathUtils.smoothstep(t.current, 0.833, 1);
+		camera.position.set(
+			phone ? x * 0.22 : x,
+			y - 0.25 * through,
+			z - 2.43 * through,
+		);
 		camera.fov = f + (phone ? 14 : 0);
 		camera.updateProjectionMatrix();
 		camera.lookAt(
@@ -185,6 +212,7 @@ function Rig({ still, fail }: Props) {
 	return null;
 }
 export default function World(props: Props) {
+	const progress = useRef(0);
 	const inside = useTrip((s) => s.place === "station");
 	if (!supported) throw Error();
 	return (
@@ -199,14 +227,14 @@ export default function World(props: Props) {
 			}}
 		>
 			<group visible={!inside}>
-				<Terrain still={props.still} />
+				<Terrain progress={progress} still={props.still} />
 			</group>
 			{inside && (
 				<Suspense fallback={null}>
 					<Gallery still={props.still} />
 				</Suspense>
 			)}
-			<Rig {...props} />
+			<Rig progress={progress} {...props} />
 		</Canvas>
 	);
 }

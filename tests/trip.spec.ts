@@ -73,3 +73,31 @@ for (const width of [1440, 390])
 		await page.locator('footer a[href="#ridge"]').click();
 		await expect(page.getByText(/Enter station/)).toBeVisible();
 	});
+test("guided transitions, interruption and reduced motion", async ({
+	page,
+}) => {
+	await page.goto("/#education");
+	for (const chapter of [
+		"Projects",
+		"Skills",
+		"Experience",
+		"Certifications",
+		"Contact",
+	]) {
+		await page.locator(".steps .primary").click();
+		const skip = page.getByRole("button", { name: "Skip to " + chapter });
+		await expect(skip).toBeVisible();
+		if (chapter === "Skills") await page.keyboard.press("Escape");
+		else if (chapter !== "Projects") await skip.click();
+		await expect(
+			page.getByRole("heading", { name: chapter, exact: true }),
+		).toBeVisible({ timeout: 9000 });
+	}
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.locator('nav a[href="#education"]').click();
+	await page.locator(".steps .primary").click();
+	await expect(page.locator(".film")).toHaveCount(0);
+	await expect(
+		page.getByRole("heading", { name: "Projects", exact: true }),
+	).toBeVisible();
+});

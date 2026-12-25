@@ -7,7 +7,7 @@
 	type ReactNode,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { go, useTrip } from "./navigation";
+import { go, useTrip, travel, settle } from "./navigation";
 import {
 	chapters,
 	rooms,
@@ -172,7 +172,7 @@ function Chapter({ room, project }: { room: number; project: number }) {
 	}
 }
 function App() {
-	const { place, room, project } = useTrip();
+	const { place, room, project, intro } = useTrip();
 	const [lite, setLite] = useState(false),
 		[ready, setReady] = useState(false),
 		[still, setStill] = useState(reduced.matches),
@@ -183,6 +183,7 @@ function App() {
 		function key(e: KeyboardEvent) {
 			if (e.key === "Escape") {
 				if (menu) setMenu(false);
+				else if (intro) settle();
 				else go("back");
 			}
 			if (
@@ -195,7 +196,10 @@ function App() {
 		}
 		function change() {
 			setStill(reduced.matches);
-			if (reduced.matches) go("skip");
+			if (reduced.matches) {
+				settle();
+				if (moving) go("skip");
+			}
 		}
 		window.addEventListener("keydown", key);
 		reduced.addEventListener("change", change);
@@ -203,8 +207,9 @@ function App() {
 			window.removeEventListener("keydown", key);
 			reduced.removeEventListener("change", change);
 		};
-	}, [menu, place, still, lite, ready]);
+	}, [menu, place, still, lite, ready, intro, moving]);
 	function fallback() {
+		settle();
 		setLite(true);
 		if (moving) go("skip");
 	}
@@ -219,12 +224,24 @@ function App() {
 			)}
 			<main
 				className={[
-					moving ? "moving" : "",
+					moving ? "moving crossing" : "",
+					intro ? "passage" : "",
 					inside ? "inside" : "",
 					lite ? "lite" : "",
 					still ? "still" : "",
 				].join(" ")}
 			>
+				{intro && (
+					<div className={"film scene" + room} key={room}>
+						<div>
+							<small>Station 07 / 0{room + 1}</small>
+							<strong>{rooms[room]}</strong>
+						</div>
+						<button type="button" onClick={settle}>
+							Skip to {chapters[room]} →
+						</button>
+					</div>
+				)}
 				<header>
 					<button
 						type="button"
@@ -259,7 +276,7 @@ function App() {
 				</header>
 				<section
 					className="copy"
-					key={place + room + ":" + project}
+					key={place + room + ":" + project + intro}
 					aria-live="polite"
 				>
 					{inside ? (
@@ -273,11 +290,39 @@ function App() {
 								<div className="steps">
 									<a
 										href={url(room - 1)}
+										onClick={(e) => {
+											if (
+												room > 0 &&
+												!still &&
+												!lite &&
+												!e.ctrlKey &&
+												!e.metaKey &&
+												!e.shiftKey
+											) {
+												e.preventDefault();
+												travel(url(room - 1));
+											}
+										}}
 										aria-label={room ? "Previous chapter" : "Back to ridge"}
 									>
 										←
 									</a>
-									<a className="primary" href={url(room + 1)}>
+									<a
+										className="primary"
+										href={url(room + 1)}
+										onClick={(e) => {
+											if (
+												!still &&
+												!lite &&
+												!e.ctrlKey &&
+												!e.metaKey &&
+												!e.shiftKey
+											) {
+												e.preventDefault();
+												travel(url(room + 1));
+											}
+										}}
+									>
 										Next · {chapters[room + 1]}　→
 									</a>
 								</div>

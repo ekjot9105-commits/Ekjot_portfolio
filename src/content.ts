@@ -7,12 +7,12 @@
 	"Contact",
 ];
 export const rooms = [
-	"The study",
-	"Project archive",
-	"The workshop",
-	"Research desk",
-	"The library",
-	"Radio room",
+	"Valley study",
+	"Night observatory",
+	"Waterwheel forge",
+	"Cedar campus",
+	"Summit library",
+	"Lakeside relay",
 ];
 export const github = "https://github.com/ekjot9105-commits";
 export const linkedin = "https://www.linkedin.com/in/ekjot-singh-088814374/";

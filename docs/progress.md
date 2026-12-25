@@ -31,3 +31,11 @@ The production build, navigation test, Chrome desktop and portrait journeys and 
 The bridge now leads to a continuous 3D gallery with six viewpoints. Explore [Education](views/education.png), [Projects](views/projects.png), [Skills](views/skills.png), [Experience](views/experience.png), [Certifications](views/certifications.png) and [Contact](views/contact.png). The valley outside is generated artwork encoded as WebP. Exhibit diagrams illustrate workflows and do not represent live product output. Project routes such as #projects/lecture support direct visits.
 
 Production build, navigation unit test and all five Chrome tests passed, including 1440×900 and 390×844 emulation, direct links, history and no WebGL. Physical phone performance remains unverified. Two CSS specificity warnings and a bundle-size advisory remain. The gallery is an initial implementation of later content phases. The continuous doorway animation, independent rooms and live product demonstrations remain future work.
+
+## Cinematic passages
+
+Enter station follows the bridge to two sliding panels and the valley reveal. Next and Previous play destination-specific camera moves. Direct hash links, the header, reduced motion and lightweight mode bypass them. Use Skip or Escape during an arrival.
+
+The six locations use original generated scenic backgrounds, real-time foreground geometry, per-room light colors and particles. The doorway uses a valley texture and a light dissolve at the threshold. These are staged compositions, not freely navigable buildings. The five new WebP backgrounds load by destination with next-chapter preloading.
+
+Browser verification covered a guided run, skipping, keyboard interruption, reduced motion, direct links and the no-WebGL fallback. The walkthrough is a silent Chrome recording. Physical mobile performance has not been measured.

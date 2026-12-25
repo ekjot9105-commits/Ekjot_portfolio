@@ -1,4 +1,6 @@
-﻿import * as T from "three";
+import { Air, backgrounds, palette, passage } from "./Passage";
+import { settle } from "./navigation";
+import * as T from "three";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { useTrip } from "./navigation";
@@ -55,7 +57,7 @@ function display(index: number) {
 			const x = 60 + j * 300;
 			g.strokeRect(x, 268, 232, 110);
 			g.fillText(title, x + 116 - g.measureText(title).width / 2, 335);
-			if (j < 2) g.fillText("?", x + 255, 334);
+			if (j < 2) g.fillText("\u2192", x + 255, 334);
 		});
 	} else if (index === 4) {
 		g.font = "39px Georgia";
@@ -165,30 +167,105 @@ function build() {
 		return ring;
 	}
 	// Continuous cedar counter and steel window bays
-	for (let j = -1; j < 7; j++) {
-		origin = j * 6;
+	for (let j = 0; j < 6; j++) {
+		origin = j * 12;
 		for (let k = 0; k < 14; k++)
 			part(
 				0,
 				-0.075,
 				-1.09 + k * 0.18,
-				5.998,
+				11.998,
 				0.15,
 				0.178,
-				k % 3 === 0 ? 0x764128 : 0x824728,
+				[0x764128, 0x273a52, 0x4f382d, 0x4c4935, 0x623724, 0x632d21][j],
 			);
-		part(0, -0.65, 0.93, 6, 1, 0.14, black);
-		part(0, -0.21, 1.02, 6, 0.024, 0.03, brass);
-		part(0, 0.02, -1.35, 6, 0.16, 0.46, black);
-		for (const x of [-2.94, 1.98]) {
-			part(x, 1.7, -1.4, 0.13, 5, 0.18);
-			part(x + 0.071, 1.7, -1.31, 0.018, 5, 0.035, brass);
+		part(0, -0.65, 0.93, 12, 1, 0.14, black);
+		part(0, -0.21, 1.02, 12, 0.024, 0.03, brass);
+		// Different structural silhouettes frame the approach to each location.
+		if (j === 0 || j === 3) {
+			for (const side of [-1, 1]) {
+				const x = side * (j === 3 ? 2.52 : 2.17);
+				part(x, 1.6, -1.58, 0.12, 5, 0.19, oak);
+				part(x, 1.6, -1.47, 0.024, 5, 0.023, brass);
+				part(
+					x * 0.85,
+					2.54,
+					-1.57,
+					0.095,
+					1.12,
+					0.12,
+					oak,
+					cube,
+					0,
+					side * -0.7,
+				);
+			}
+			part(0, 2.83, -1.54, 11, 0.116, 0.19, oak);
 		}
-		part(0, 2.42, -1.39, 6, 0.072, 0.12);
+		if (j === 1) {
+			const scope = rotor(0, 1.9, -2.35, 2.77);
+			scope.scale.x = 1.35;
+			for (let i = 0; i < 44; i++) {
+				const a = (i * Math.PI) / 22;
+				part(
+					3.74 * Math.sin(a),
+					1.9 + 2.77 * Math.cos(a),
+					-2.35,
+					0.035,
+					i % 4 === 0 ? 0.24 : 0.09,
+					0.055,
+					brass,
+					cube,
+					0,
+					-a,
+				);
+			}
+		}
+		if (j === 2) {
+			for (const side of [-1, 1])
+				for (let i = 0; i < 4; i++) {
+					const x = side * (2.13 + i * 0.18);
+					part(x, 1.25, -1.96, 0.08, 6, 0.08, i % 2 ? black : oak, cylinder);
+					for (let k = 0; k < 5; k++)
+						part(x, k * 0.7, -1.96, 0.097, 0.067, 0.097, brass, cylinder);
+				}
+		}
+		if (j === 4) {
+			for (const side of [-1, 1]) {
+				part(side * 2.68, 1.79, -1.97, 1.36, 3.8, 0.09, 0x321d17);
+				for (const edge of [-0.655, 0.655]) {
+					part(side * 2.68 + edge, 1.79, -1.64, 0.081, 3.82, 0.7, oak);
+					part(side * 2.68 + edge, 1.79, -1.28, 0.028, 3.82, 0.027, brass);
+				}
+				part(side * 2.68, 3.56, -1.64, 1.5, 0.17, 0.78, oak);
+			}
+
+			for (const side of [-1, 1])
+				for (let k = 0; k < 6; k++) {
+					part(side * 2.68, k * 0.58, -1.64, 1.25, 0.062, 0.56, oak);
+					for (let i = 0; i < 9; i++) {
+						const h = 0.36 + 0.09 * Math.sin(i * 37 + k);
+						part(
+							side * 2.68 - 0.51 + 0.125 * i,
+							k * 0.58 + 0.03 + h / 2,
+							-1.64,
+							0.115,
+							h,
+							0.39,
+							[0x612c20, 0x1c453a, 0x885130][(i + k) % 3],
+						);
+					}
+				}
+		}
+		if (j === 5) {
+			for (let i = -5; i <= 5; i++)
+				part(i * 0.75, 0.34, -2.28, 0.045, 1, 0.045, black);
+			for (const h of [0.38, 0.82]) part(0, h, -2.28, 11, 0.06, 0.07, brass);
+		}
 	}
 	// A brass reading light and bound field notes mark the staffed desks.
 	for (const bay of [0, 2, 3, 5]) {
-		origin = bay * 6;
+		origin = bay * 12;
 		part(1.34, 0.038, -0.41, 0.217, 0.075, 0.217, black, cylinder);
 		part(1.34, 0.69, -0.41, 0.021, 1.32, 0.021, brass, cylinder);
 		part(1.18, 1.34, -0.41, 0.024, 0.4, 0.024, brass, cylinder, 0, Math.PI / 2);
@@ -239,7 +316,7 @@ function build() {
 		0x305352,
 		new T.SphereGeometry(1, 32, 16),
 	);
-	origin = 6;
+	origin = 12;
 	part(0, 0.045, 0, 0.84, 0.09, 0.47);
 	part(0, 0.31, -0.17, 0.24, 0.6, 0.18);
 	const screen = panel(0, 0, 0.92, 0, 1.77);
@@ -255,7 +332,7 @@ function build() {
 				0.073,
 				j === 13 ? oak : cream,
 			);
-	origin = 12;
+	origin = 24;
 	// Workshop gear train
 	part(0, 0.1, 0, 1.83, 0.2, 0.74, oak);
 	const gears = [-0.55, 0, 0.55].map((x, j) => {
@@ -279,7 +356,7 @@ function build() {
 		}
 		return gear;
 	});
-	origin = 18;
+	origin = 36;
 	// Four indexed archive drawers
 	part(0, 0.71, 0, 1.62, 1.42, 0.82, black);
 	for (let i = 0; i < 4; i++) {
@@ -288,11 +365,11 @@ function build() {
 		part(0, y, 0.51, 0.42, 0.055, 0.09, brass);
 		part(-0.54, y, 0.475, 0.24, 0.12, 0.014, cream);
 	}
-	origin = 24;
+	origin = 48;
 	books(-1.21, 4, 0.85);
 	panel(4, 0.22, 0.65, 0, 1.58);
 	part(0.22, 0.053, 0, 1.87, 0.106, 0.48, oak);
-	origin = 30;
+	origin = 60;
 	// Shortwave receiver with speaker grille and telescopic aerial
 	part(0, 0.5, 0, 1.96, 1, 0.65, oak);
 	part(0, 0.5, 0.323, 1.87, 0.91, 0.04, black);
@@ -346,12 +423,15 @@ function build() {
 	};
 }
 export default function Gallery({ still }: { still: boolean }) {
-	const { room, project } = useTrip();
-	const sky = useLoader(T.TextureLoader, "/valley.webp");
+	const { room, project, intro, serial } = useTrip();
+	const sky = useLoader(T.TextureLoader, backgrounds[room]);
 	sky.colorSpace = T.SRGBColorSpace;
 	const scene = useMemo(build, []);
 	const vista = useRef<T.Mesh>(null);
-	const last = useRef(room * 6);
+	const elapsed = useRef({ serial, time: 0 });
+	useEffect(() => {
+		if (room < 5) useLoader.preload(T.TextureLoader, backgrounds[room + 1]);
+	}, [room]);
 	useEffect(
 		() => () => {
 			scene.group.traverse((o) => {
@@ -374,32 +454,46 @@ export default function Gallery({ still }: { still: boolean }) {
 		if (!(camera instanceof T.PerspectiveCamera) || room < 0) return;
 		const t = still ? 0 : clock.elapsedTime;
 		scene.animate(t);
-		last.current = still
-			? room * 6
-			: T.MathUtils.damp(last.current, room * 6, 7, Math.min(0.08, dt));
+
+		if (elapsed.current.serial !== serial)
+			elapsed.current = { serial, time: 0 };
+		elapsed.current.time += Math.min(0.08, dt);
+		const u = intro && !still ? Math.min(1, elapsed.current.time / 2.7) : 1;
+		if (intro && u === 1) settle();
+		const [dx, dy, dz, aim, roll] = passage(room, u);
 		const narrow = camera.aspect <= 1;
+		const base = room * 12;
 		const x =
-			last.current - (narrow ? 0 : Math.min(1.96, camera.aspect * 0.83));
-		camera.fov = narrow ? 50 : 46;
+			base -
+			(narrow ? 0 : Math.min(1.96, camera.aspect * 0.83)) *
+				T.MathUtils.smootherstep(u, 0.18, 1);
+		camera.fov = (narrow ? 50 : 46) + (1 - u) * 4;
 		camera.position.set(
-			x + 0.045 * Math.sin(t * 0.45),
-			1.24,
-			narrow ? Math.max(5.6, 2.6 / camera.aspect) : 4.42,
+			x + dx * (narrow ? 0.4 : 1) + 0.045 * Math.sin(t * 0.45),
+			1.24 + dy,
+			(narrow ? Math.max(5.6, 2.6 / camera.aspect) : 4.42) + dz,
 		);
-		camera.lookAt(x, narrow ? -0.49 : 0.69, 0);
+		camera.lookAt(x, narrow ? -0.49 + aim * 1.5 : 0.69 + aim, 0);
+		camera.rotateZ(roll);
 		camera.updateProjectionMatrix();
 		if (vista.current) {
-			const size = Math.max(34, camera.aspect * 18);
-			vista.current.position.set(
-				x + (15 - last.current) * 0.22,
-				narrow ? -6 : -0.75,
-				-13,
-			);
+			const d = camera.position.z + 13;
+			const height = 2 * d * Math.tan((camera.fov * Math.PI) / 360);
+			const size = Math.max(height * 1.778, height * camera.aspect) * 1.09;
+			const focus = [0.47, 0.76, 0.56, 0.7, 0.5, 0.74][room];
+			const margin = (size - camera.aspect * height) / 2;
+			const shift = T.MathUtils.clamp((0.5 - focus) * size, -margin, margin);
+			vista.current.quaternion.copy(camera.quaternion);
+			vista.current.position.copy(camera.position);
+			vista.current.translateZ(-d);
+			vista.current.translateX(shift);
+			vista.current.translateY(-0.027 * height);
 			vista.current.scale.set(size, size * 0.5625, 1);
 		}
 	});
 	return (
 		<>
+			<Air room={room} still={still} />
 			<mesh ref={vista}>
 				<planeGeometry />
 				<meshBasicMaterial map={sky} />
@@ -408,12 +502,12 @@ export default function Gallery({ still }: { still: boolean }) {
 			<directionalLight
 				position={[10, 9, 4]}
 				intensity={2.35}
-				color="#ffd18b"
+				color={palette[room]}
 			/>
 			<pointLight
-				position={[room * 6 + 1, 0.91, 0.24]}
+				position={[room * 12 + 1, 0.91, 0.24]}
 				intensity={3}
-				color="#ffbd60"
+				color={palette[room]}
 			/>
 			<primitive object={scene.group} />
 		</>
