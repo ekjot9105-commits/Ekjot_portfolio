@@ -6,7 +6,14 @@ export const chapters = [
 	"Certifications",
 	"Contact",
 ];
-export const rooms = ["Genesis","Kepler","Helios","Titan","Atlas","Voyager"];
+export const rooms = [
+	"Genesis",
+	"Kepler",
+	"Helios",
+	"Titan",
+	"Atlas",
+	"Voyager",
+];
 export const github = "https://github.com/ekjot9105-commits";
 export const linkedin = "https://www.linkedin.com/in/ekjot-singh-088814374/";
 export const email = "ekjot2727@gmail.com";
