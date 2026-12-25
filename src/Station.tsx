@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { sound } from "./telemetry";
 import { email, chapters, rooms } from "./content";
 export function Inquiry() {
 	const [service, choose] = useState(0),
@@ -74,6 +75,7 @@ export function Inquiry() {
 	);
 }
 export function Ambience() {
+	const timer = useRef(0);
 	const ref = useRef<AudioContext | null>(null);
 	const [active, set] = useState(false);
 	useEffect(() => {
@@ -86,6 +88,7 @@ export function Ambience() {
 		document.addEventListener("visibilitychange", pause);
 		return () => {
 			document.removeEventListener("visibilitychange", pause);
+			clearInterval(timer.current);
 			void ref.current?.close();
 		};
 	}, []);
@@ -118,7 +121,41 @@ export function Ambience() {
 					gust.start();
 					wind.buffer = buffer;
 					wind.loop = true;
-					wind.connect(filter).connect(gain).connect(ctx.destination);
+					const stereo = ctx.createStereoPanner();
+					wind
+						.connect(filter)
+						.connect(gain)
+						.connect(stereo)
+						.connect(ctx.destination);
+					const radio = ctx.createBufferSource(),
+						band = ctx.createBiquadFilter(),
+						level = ctx.createGain();
+					radio.buffer = buffer;
+					radio.loop = true;
+					band.type = "bandpass";
+					band.frequency.value = 1950;
+					band.Q.value = 3;
+					level.gain.value = 0;
+					radio.connect(band).connect(level).connect(stereo);
+					radio.start();
+					let last = sound.signal;
+					timer.current = window.setInterval(() => {
+						if (ctx.state !== "running") return;
+						const now = ctx.currentTime;
+						stereo.pan.setTargetAtTime(sound.pan, now, 0.1);
+						filter.frequency.setTargetAtTime(
+							230 + sound.power * 590,
+							now,
+							0.22,
+						);
+						gain.gain.setTargetAtTime(0.09 + sound.power * 0.23, now, 0.2);
+						if (last !== sound.signal) {
+							last = sound.signal;
+							level.gain.setValueAtTime(0.14, now);
+							level.gain.setTargetAtTime(0, now + 0.16, 0.08);
+						}
+					}, 100);
+
 					wind.start();
 				}
 				if (active) await ref.current.suspend();

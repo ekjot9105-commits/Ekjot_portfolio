@@ -4,7 +4,8 @@ import * as T from "three";
 import { craft, facility } from "./hardware";
 import { gap, planet } from "./planets";
 import { useTrip, settle } from "./navigation";
-type Props = { still: boolean; ready: () => void; fail: () => void };
+import { pilot, usePilot, type Controls } from "./pilot";
+type Props = Controls & { still: boolean; ready: () => void; fail: () => void };
 function build(maps: T.Texture[]) {
 	const root = new T.Group(),
 		ship = craft();
@@ -14,7 +15,38 @@ function build(maps: T.Texture[]) {
 	const docks = Array.from({ length: 6 }, (_, i) => facility(i + 1));
 	for (const p of planets) root.add(p.body);
 	for (const dock of docks) root.add(dock);
-	root.add(ship);
+	const relay = new T.Group();
+	relay.add(
+		new T.Mesh(
+			new T.BoxGeometry(0.3, 0.25, 0.33),
+			new T.MeshStandardMaterial({ color: 0xb39a64 }),
+		),
+	);
+	for (const side of [-1, 1]) {
+		const panel = new T.Mesh(
+			new T.BoxGeometry(0.74, 0.015, 0.36),
+			new T.MeshStandardMaterial({ color: 0x345b9e, metalness: 0.5 }),
+		);
+		panel.position.x = side * 0.53;
+		relay.add(panel);
+	}
+	const meteor = new T.Group();
+	for (let i = 0; i < 6; i++) {
+		const tail = new T.Mesh(
+			new T.ConeGeometry(0.043, 2 + i * 0.32, 6),
+			new T.MeshBasicMaterial({
+				color: 0xa6dfff,
+				transparent: true,
+				depthWrite: false,
+				blending: T.AdditiveBlending,
+			}),
+		);
+		tail.rotation.z = -1.08;
+		meteor.add(tail);
+	}
+	root.add(relay, meteor);
+	const collar = pilot();
+	root.add(ship, collar);
 	const c = document.createElement("canvas");
 	c.width = c.height = 128;
 	const ctx = c.getContext("2d")!,
@@ -215,6 +247,9 @@ function build(maps: T.Texture[]) {
 		),
 	);
 	return {
+		relay,
+		meteor,
+		collar,
 		hover,
 		trails,
 		root,
@@ -232,7 +267,7 @@ function build(maps: T.Texture[]) {
 		glow,
 	};
 }
-function Orbit({ still, ready, fail }: Props) {
+function Orbit({ still, ready, fail, mode, change }: Props) {
 	const maps = useLoader(T.TextureLoader, [
 		"./earth_day_4096.jpg",
 		"./earth_night_4096.jpg",
@@ -338,6 +373,23 @@ function Orbit({ still, ready, fail }: Props) {
 		camera.updateProjectionMatrix();
 		const { stars, ship, dust, planets, docks, jets, belt } = scene;
 		scene.hover.value.set(still ? 3 : s.dx, still ? 3 : s.dy, camera.aspect);
+		scene.relay.position.set(
+			base + Math.sin(t * 0.18 + id) * 8,
+			2.4 + Math.cos(t * 0.18 + id) * 2.5,
+			-3,
+		);
+		scene.relay.rotation.set(t * 0.17, t * 0.16, 0.48);
+		scene.meteor.children.forEach((tail, i) => {
+			const age = (((t + 13) % 19) - i * 0.19) * 0.68;
+			tail.visible = !still && age > 0 && age < 1;
+			tail.position.set(
+				base + 19 - age * 39,
+				11 - age * 17 + Math.sin(i * 14) * 2,
+				-17 - i,
+			);
+			if (tail instanceof T.Mesh)
+				tail.material.opacity = 0.74 * Math.sin(Math.PI * age);
+		});
 		scene.trails.visible = arc > 0.02;
 		scene.trails.material.opacity = 0.36 * arc * arc;
 		stars.position.set(s.x * 0.91 + s.dx * 2.6, s.dy * 1.45, 0);
@@ -362,9 +414,18 @@ function Orbit({ still, ready, fail }: Props) {
 			0,
 		);
 		belt.rotation.y = t * 0.018;
-		planets.forEach(({ body, uniforms }, j) => {
+		planets.forEach(({ body, uniforms, satellite, r }, j) => {
 			body.visible = Math.abs(s.x - j * gap) < 65;
 			uniforms.t.value = t;
+			const a = t * 0.093 + j * 1.7 - 0.44;
+			const sunAxis = new T.Vector3(-0.78, 0.53, -0.43).normalize();
+			const orbitalAxis = new T.Vector3(0.49, 0, -0.88).normalize();
+			uniforms.occluder.value
+				.copy(sunAxis)
+				.multiplyScalar(1.52 * Math.cos(a))
+				.addScaledVector(orbitalAxis, 1.52 * Math.sin(a));
+			satellite.position.copy(uniforms.occluder.value).multiplyScalar(r);
+			satellite.rotation.y = t * 0.1;
 		});
 		docks.forEach((d, j) => {
 			d.visible = Math.abs(s.x - gap * (j + 1)) < 52;
@@ -396,6 +457,14 @@ function Orbit({ still, ready, fail }: Props) {
 		for (const j of jets)
 			j.scale.setScalar(1.29 + thrust * 2.36 + 0.057 * Math.sin(t * 22));
 	});
+	usePilot(
+		{ mode, change },
+		still,
+		scene.ship,
+		scene.docks,
+		scene.planets,
+		scene.collar,
+	);
 	return (
 		<>
 			<ambientLight intensity={0.45} color="#adc8ff" />
