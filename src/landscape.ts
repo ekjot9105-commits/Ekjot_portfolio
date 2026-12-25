@@ -350,7 +350,7 @@ export function landscape(stone: T.Texture, trees: T.Texture) {
 			p = g.attributes.position;
 		for (let i = 0; i < p.count; i++) {
 			const x = p.getX(i),
-				z = p.getY(i);
+				z = -p.getY(i);
 			let y =
 				-20 -
 				layer * 6 -
@@ -379,17 +379,18 @@ export function landscape(stone: T.Texture, trees: T.Texture) {
 		);
 	}
 	// A granite escarpment between the pine line and the far snow panorama.
-	const massif = new T.PlaneGeometry(510, 122, 350, 70);
+	const massif = new T.PlaneGeometry(510, 122, 520, 100);
 	const pts = massif.attributes.position;
 	const tones = [];
 	for (let i = 0; i < pts.count; i++) {
 		const x = pts.getX(i),
-			z = pts.getY(i);
+			z = -pts.getY(i);
 		let y =
-			4 +
+			8 +
 			13 * Math.cos(x * 0.042) +
 			11 * Math.sin(0.095 * x) -
-			Math.abs(z) * 1.08;
+			Math.abs(z - 8 * Math.sin(x * 0.091)) * 0.94 +
+			11 * Math.exp(-(((x + 91) / 29) ** 2));
 		for (let k = 1; k <= 32; k *= 2) {
 			y -=
 				(Math.abs(
@@ -401,23 +402,49 @@ export function landscape(stone: T.Texture, trees: T.Texture) {
 				k;
 		}
 		pts.setXYZ(i, x, y, z - 228);
-		const f = T.MathUtils.smoothstep(y + Math.sin(x * 4 + z) * 3, 7, 22);
-		tones.push(0.19 + f * 0.72, 0.24 + f * 0.7, 0.29 + f * 0.68);
 	}
 	// Filter isolated spikes at the grid scale while retaining large ridgelines.
 	const heights = Array.from({ length: pts.count }, (_, i) => pts.getY(i));
 	for (let i = 1; i < pts.count - 1; i++) {
-		if (i % 351 === 0 || i % 351 === 350) continue;
+		if (i % 521 === 0 || i % 521 === 520) continue;
 		pts.setY(i, (heights[i - 1] + 2 * heights[i] + heights[i + 1]) / 4);
 	}
 	massif.computeVertexNormals();
+	// Wind scours steep faces. Broken snow lines collect on the shelves.
+	for (let i = 0; i < pts.count; i++) {
+		const x = pts.getX(i),
+			y = pts.getY(i),
+			z = pts.getZ(i);
+		const facing = massif.attributes.normal.getY(i);
+		const fleck = Math.sin(x * 1.63 + z * 0.56) + Math.cos(z * 1.14 - x * 0.71);
+		const snow =
+			T.MathUtils.smoothstep(y + 9 * facing + fleck * 2, 11, 23) *
+			T.MathUtils.smoothstep(facing, 0.32, 0.79);
+		const band = 0.74 + 0.18 * Math.sin(y * 2.1 - x * 0.42) + 0.08 * fleck;
+		tones.push(
+			0.27 * band + snow * 0.72,
+			0.3 * band + snow * 0.67,
+			0.34 * band + snow * 0.63,
+		);
+	}
 	massif.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
 	const cragMaterial = new T.MeshLambertMaterial({
 		map: stone,
 		vertexColors: true,
 		fog: false,
-		emissive: 0x334d60,
+		emissive: 0x3c5367,
 	});
+	// Snow fills cracks, so its albedo should not inherit dark granite pores.
+	cragMaterial.onBeforeCompile = (shader) => {
+		shader.fragmentShader = shader.fragmentShader.replace(
+			"#include <map_fragment>",
+			`
+ #include <map_fragment>
+ float cover = smoothstep(.28,.8,vColor.r);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.8,.86),cover*.82);
+ `,
+		);
+	};
 	for (let i = 0; i < pts.count; i++)
 		massif.attributes.uv.setXY(
 			i,
