@@ -56,3 +56,19 @@ The bridge opens into valley mist. A rotating star chart reveals the observatory
 
 The approach now has upward-facing mountain surfaces, denser rock geometry, broken snow lines and atmospheric shading. The chapter landscapes use a local contrast adjustment around the ridges. The full tour remains skippable.
 
+
+## Phase 6 · Interactive project review
+
+Open Projects and choose the action below a project title. DRISHTI uses a synthetic crossing and Lexora uses invented clauses. Replace these illustrations with a privacy-safe model run and an actual product capture before treating them as product evidence. Lecture AI compares the saved answer with paraphrases of three retrieved passages. Station 07 uses real browser screenshots. Each dialog links to the repository and opens a project-specific email draft.
+
+The ridge camera responds to the pointer and the name has a gold highlight. Motion off disables the movement. Check these on desktop and use the project controls on touch screens. A reviewed public résumé is still pending.
+
+## Station 07 release candidate
+
+[Current walkthrough](Station07-tour.mp4) · [Public résumé draft](../public/Ekjot-Singh.pdf)
+
+All six destinations share the same directional camera pan, drifting mist and airborne particles. The guided route takes 2.55 seconds per chapter. Direct links use a shorter 0.95-second movement. The optional EKO map uses an animated SVG with a stationary button. It replaces the planned walking 3D companion for this version.
+
+The ridge includes project, contact and résumé shortcuts. The résumé is a new one-page summary of the portfolio. Review it before publishing. Contact offers three service examples, copy feedback and email drafts. Wind is synthesized locally on request and suspended when the tab is hidden.
+
+Before release, verify the contact details, asset licenses and external links. Real product captures for DRISHTI and Lexora, physical phone performance, Safari and Firefox checks, a hosted preview and rollback verification are outstanding.
