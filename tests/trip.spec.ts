@@ -133,3 +133,70 @@ test("mobile vault renders moving frames and clears the stage", async ({
 	).toBeVisible();
 	expect(errors).toEqual([]);
 });
+test("project exhibits and keyboard return", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/#projects");
+	for (const name of ["DRISHTI", "Lecture AI", "Lexora", "Station 07"]) {
+		await page.locator(".tabs").getByText(name, { exact: true }).click();
+		await page.locator(".exhibit").click();
+		const d = page.getByRole("dialog");
+		await expect(d).toBeVisible();
+		if (name === "DRISHTI") {
+			await d.getByRole("slider").press("Home");
+			await expect(d.getByText(/APPROACH/)).toBeVisible();
+		}
+		if (name === "Lecture AI") {
+			await d.getByText(/14:00/).click();
+			await expect(d.getByText(/file extension/)).toBeVisible();
+		}
+		if (name === "Lexora") {
+			await d.getByText("Payment").click();
+			await expect(d.getByText("45 days")).toBeVisible();
+		}
+		if (name === "Station 07") {
+			await d.getByText("Phone").click();
+			await expect
+				.poll(() =>
+					d.locator("img").evaluate((el: HTMLImageElement) => el.naturalWidth),
+				)
+				.toBeGreaterThan(0);
+		}
+		await page.keyboard.press("Escape");
+		await expect(page.locator(".exhibit")).toBeFocused();
+	}
+});
+test("ridge hover follows pointer and respects Motion off", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await page.getByText(/Enter station/).waitFor();
+	const name = page.locator(".signature");
+	await name.hover();
+	await expect(name).not.toHaveCSS("transform", "none");
+	await page.getByText("Motion on").click();
+	const box = await name.boundingBox();
+	if (!box) throw Error("Name missing");
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await expect(name).toHaveCSS("transform", "none");
+});
+test("station map, service inquiry and sound controls", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	await expect(page.getByText("Hire me")).toBeInViewport();
+	const resume = await page.request.get("/Ekjot-Singh.pdf");
+	expect(resume.headers()["content-type"]).toContain("application/pdf");
+	await page.getByRole("button", { name: "EKO station map" }).click();
+	await page
+		.getByRole("dialog")
+		.getByText(/Contact/)
+		.click();
+	await page.getByRole("button", { name: "Dashboard" }).click();
+	await expect(page.locator("a.primary")).toHaveAttribute(
+		"href",
+		/Dashboard%20inquiry/,
+	);
+	await expect(page.locator("footer")).toBeInViewport();
+	await page.getByText("Wind off").click();
+	await page.getByText("Wind on").click();
+	await expect(page.getByText("Wind off")).toBeVisible();
+});
