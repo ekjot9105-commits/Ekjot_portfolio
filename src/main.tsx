@@ -380,7 +380,7 @@ function App() {
 							<div className="shortcuts">
 								<a href="#projects">View work</a>
 								<a href="#contact">Hire me</a>
-								<a href="/Ekjot-Singh.pdf" target="_blank" rel="noreferrer">
+								<a href="./Ekjot-Singh.pdf" target="_blank" rel="noreferrer">
 									Résumé ↗
 								</a>
 							</div>

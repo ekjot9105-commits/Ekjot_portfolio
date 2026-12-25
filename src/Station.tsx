@@ -181,7 +181,7 @@ export function Guide({ intro, room }: { intro: boolean; room: number }) {
 				))}
 				<a
 					className="stop"
-					href="/Ekjot-Singh.pdf"
+					href="./Ekjot-Singh.pdf"
 					target="_blank"
 					rel="noreferrer"
 				>

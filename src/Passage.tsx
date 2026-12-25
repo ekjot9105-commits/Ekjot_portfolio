@@ -4,12 +4,12 @@ import * as T from "three";
 import { settle, useTrip } from "./navigation";
 
 export const backgrounds = [
-	"/valley.webp",
-	"/room1.webp",
-	"/room2.webp",
-	"/room3.webp",
-	"/room4.webp",
-	"/room5.webp",
+	"./valley.webp",
+	"./room1.webp",
+	"./room2.webp",
+	"./room3.webp",
+	"./room4.webp",
+	"./room5.webp",
 ];
 
 export const vertex = `

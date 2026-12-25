@@ -23,7 +23,7 @@ function Terrain({
 	still: boolean;
 	progress: { current: number };
 }) {
-	const sky = useLoader(TextureLoader, "/alpine.png");
+	const sky = useLoader(TextureLoader, "./alpine.png");
 	sky.colorSpace = SRGBColorSpace;
 	sky.wrapS = MirroredRepeatWrapping;
 	sky.repeat.set(2.6, 1);
@@ -48,11 +48,11 @@ function Terrain({
 		return g;
 	}, []);
 	const [stone, trees] = useLoader(TextureLoader, [
-		"/stone.webp",
-		"/trees.webp",
+		"./stone.webp",
+		"./trees.webp",
 	]);
 	stone.colorSpace = trees.colorSpace = SRGBColorSpace;
-	const valley = useLoader(TextureLoader, "/valley.webp");
+	const valley = useLoader(TextureLoader, "./valley.webp");
 	valley.colorSpace = SRGBColorSpace;
 	const scene = useMemo(() => landscape(stone, trees), [stone, trees]);
 	useFrame(({ clock }) => {
