@@ -312,7 +312,7 @@ details {
 	height: 2px;
 	background: var(--gold);
 	transform-origin: left;
-	animation: progress 3.65s linear;
+	animation: progress 4.65s linear;
 }
 @keyframes progress {
 	from {
@@ -478,4 +478,15 @@ details {
 	.steps .primary {
 		padding: 12px 10px;
 	}
+}
+
+main.transit {
+	background:
+		radial-gradient(
+			ellipse at center,
+			transparent 38%,
+			#01051055 72%,
+			#00030af0 100%
+		),
+		linear-gradient(transparent 72%, #030815b8);
 }

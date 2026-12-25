@@ -53,8 +53,26 @@ function build(maps: T.Texture[]) {
 		return sprite;
 	}
 	const jets = [-1, 1].map((side) =>
-		lamp(ship, side * 0.58, 0, 1.76, 2.1, 0x5ecaff),
+		lamp(ship, side * 0.8, 0, 2.1, 2.1, 0x5ecaff),
 	);
+	const plumes = jets.map((j) => {
+		const plume = new T.Mesh(
+			new T.CylinderGeometry(0.024, 0.172, 1, 28, 1, true)
+				.translate(0, 0.5, 0)
+				.rotateX(Math.PI / 2),
+			new T.ShaderMaterial({
+				transparent: true,
+				depthWrite: false,
+				side: T.DoubleSide,
+				blending: T.AdditiveBlending,
+				vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+				fragmentShader: `varying vec2 v;void main(){float power=pow(1.-v.y,2.);gl_FragColor=vec4(mix(vec3(.08,.36,1.),vec3(.67,.98,1.),power),power*.56);}`,
+			}),
+		);
+		plume.position.copy(j.position);
+		ship.add(plume);
+		return plume;
+	});
 	docks.forEach((d) => {
 		lamp(d, 0, 0, 2.5, 0.58, 0xff6633);
 		lamp(d, 0, 1.8, 0.22, 0.42, 0x89deff);
@@ -73,11 +91,17 @@ function build(maps: T.Texture[]) {
 		for (let i = 0; i < count; i++) {
 			const x = rand() - 0.5,
 				y = rand() - 0.5;
-			pos.push(
-				x * (near ? 540 : 410) + (near ? 202 : 0),
-				y * (near ? 44 : 215),
-				near ? rand() * 43 - 11 : -70 - rand() * 110,
-			);
+			if (near) pos.push(x * 540 + 202, y * 44, rand() * 43 - 11);
+			else {
+				const theta = x * 2 * Math.PI,
+					latitude = y * 1.68,
+					r = 153 * Math.cos(latitude);
+				pos.push(
+					r * Math.sin(theta),
+					153 * Math.sin(latitude),
+					-r * Math.cos(theta),
+				);
+			}
 			const k = rand() ** 4 * 0.85 + 0.12;
 			color.push(k * (0.59 + rand() * 0.6), k * 0.83, k);
 		}
@@ -99,8 +123,48 @@ function build(maps: T.Texture[]) {
 		root.add(cloud);
 		return cloud;
 	}
-	const stars = field(25000, 1.46, false),
+	const stars = field(46000, 1.44, false),
 		dust = field(5400, 0.032, true);
+	// Deflect only nearby dust in projected space, fading out with distance.
+	const hover = { value: new T.Vector3(2, 2, 1) };
+	dust.material.onBeforeCompile = (shader) => {
+		shader.uniforms.hover = hover;
+		shader.vertexShader =
+			"uniform vec3 hover;\n" +
+			shader.vertexShader.replace(
+				"#include <project_vertex>",
+				`
+ #include <project_vertex>
+ vec2 d=gl_Position.xy/max(.01,gl_Position.w)-hover.xy;
+ d.x*=hover.z;
+ float falloff=exp(-dot(d,d)*12.)*smoothstep(-24.,0.,mvPosition.z);
+ gl_Position.xy+=vec2(d.x/hover.z,d.y)*falloff*.85*gl_Position.w;
+ `,
+			);
+	};
+	// Short exposure trails along the travel axis, in world coordinates.
+	const streakGeo = new T.BufferGeometry();
+	const coords = [],
+		shades = [];
+	for (let i = 0; i < 4200; i++) {
+		const x = rand() * 515 - 55,
+			y = rand() * 27 - 11,
+			z = rand() * 35 - 13;
+		coords.push(x, y, z, x + 0.05 + rand() * 0.46, y, z);
+		shades.push(0.06, 0.08, 0.13, 0.48, 0.7, 1);
+	}
+	streakGeo.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
+	streakGeo.setAttribute("color", new T.Float32BufferAttribute(shades, 3));
+	const trails = new T.LineSegments(
+		streakGeo,
+		new T.LineBasicMaterial({
+			transparent: true,
+			depthWrite: false,
+			vertexColors: true,
+			blending: T.AdditiveBlending,
+		}),
+	);
+	root.add(trails);
 	const belt = new T.InstancedMesh(
 		new T.DodecahedronGeometry(1),
 		new T.MeshStandardMaterial({ color: 0x776b64, flatShading: true }),
@@ -138,7 +202,35 @@ function build(maps: T.Texture[]) {
 		fog.scale.y *= 0.55;
 	}
 	stars.add(wisps);
-	return { root, ship, stars, dust, planets, docks, jets, belt, glow };
+	const haze = lamp(root, 0, 0, -25, 23, 0x518bea);
+	haze.material.opacity = 0.16;
+	const glints = Array.from({ length: 92 }, () =>
+		lamp(
+			stars,
+			rand() * 170 - 85,
+			rand() * 102 - 51,
+			-92,
+			rand() * 1.3 + 0.36,
+			rand() > 0.3 ? 0xcdeaff : 0xffcb98,
+		),
+	);
+	return {
+		hover,
+		trails,
+		root,
+		ship,
+		stars,
+		haze,
+		wisps,
+		glints,
+		plumes,
+		dust,
+		planets,
+		docks,
+		jets,
+		belt,
+		glow,
+	};
 }
 function Orbit({ still, ready, fail }: Props) {
 	const maps = useLoader(T.TextureLoader, [
@@ -169,6 +261,7 @@ function Orbit({ still, ready, fail }: Props) {
 			scene.root.traverse((o) => {
 				if (
 					o instanceof T.Mesh ||
+					o instanceof T.LineSegments ||
 					o instanceof T.Points ||
 					o instanceof T.Sprite
 				) {
@@ -196,12 +289,12 @@ function Orbit({ still, ready, fail }: Props) {
 		s.u =
 			still || (s.guide && !intro)
 				? 1
-				: Math.min(1, s.u + dt / (s.guide ? 3.65 : 1.18));
+				: Math.min(1, s.u + dt / (s.guide ? 4.65 : 1.18));
 		if (intro && s.u === 1) settle();
 		if (!still) s.time += dt;
 		const t = s.time,
 			u = T.MathUtils.smootherstep(s.u, 0, 1),
-			arc = Math.sin(u * Math.PI),
+			arc = Math.sin(Math.PI * s.u) ** 2,
 			dir = Math.sign(id * gap - s.from);
 		s.x = T.MathUtils.lerp(s.from, id * gap, u);
 		const phone = camera.aspect < 0.9,
@@ -209,20 +302,65 @@ function Orbit({ still, ready, fail }: Props) {
 		s.dx = T.MathUtils.damp(s.dx, still ? 0 : pointer.x, 3, dt);
 		s.dy = T.MathUtils.damp(s.dy, still ? 0 : pointer.y, 3, dt);
 		const base = s.x + (phone ? 6.4 : 0);
+		// Lead the turn, follow the burn, then counter-bank on insertion.
+		const turn =
+			T.MathUtils.smootherstep(s.u, 0, 0.36) *
+			(1 - T.MathUtils.smootherstep(s.u, 0.61, 1));
+		const bank = Math.sin(s.u * Math.PI * 2) * Math.sin(s.u * Math.PI);
+		const yaw = dir * turn * (s.guide ? 1.19 : 0.16);
+		const home = 1 - T.MathUtils.smoothstep(s.x, 0, 26);
+		const idleX = phone ? 0 : w * (1.99 - 0.21 * home);
+		const idleY = phone ? -0.8 : -1.52 + home * 0.7;
+		const shipX = base + idleX * (1 - turn) + turn * s.dx * (phone ? 0.6 : 2.3);
+		const shipY =
+			idleY * (1 - turn) +
+			turn * (3.3 + s.dy * 1.4) +
+			0.066 * Math.sin(t * 0.69);
+		const shipZ = 5.5 + arc * 4;
+		const range = 7.5 + arc * 2;
+		const drift = still ? 0 : Math.sin(t * 0.29);
 		camera.position.set(
-			base + s.dx * 0.34,
-			(phone ? -3 : 0) + s.dy * 0.22 + arc * 5,
-			13 + arc * 14,
+			base +
+				turn * (shipX - base) -
+				range * Math.sin(yaw) +
+				s.dx * 0.79 +
+				drift * 0.29,
+			(phone ? -3 : 0) * (1 - turn) + turn * (shipY + 1.85) + s.dy * 0.51,
+			shipZ + range * Math.cos(yaw),
 		);
-		camera.lookAt(base + arc * dir * 9, (phone ? -3 : 0) + arc * 1.8, -5);
-		camera.rotateZ(-dir * arc * 0.095);
-		camera.fov = 44 + arc * 16;
+		camera.lookAt(
+			base + turn * (shipX - base + dir * (s.guide ? 5 : 0.8)),
+			(phone ? -3 : 0) * (1 - turn) + turn * (shipY - 0.08),
+			-5 + turn * (shipZ + 5 - 5 * Math.cos(yaw)),
+		);
+		camera.rotateZ(-dir * bank * 0.117);
+		camera.fov = 44 + arc * 10;
 		camera.updateProjectionMatrix();
 		const { stars, ship, dust, planets, docks, jets, belt } = scene;
-		stars.position.x = s.x * 0.91;
+		scene.hover.value.set(still ? 3 : s.dx, still ? 3 : s.dy, camera.aspect);
+		scene.trails.visible = arc > 0.02;
+		scene.trails.material.opacity = 0.36 * arc * arc;
+		stars.position.set(s.x * 0.91 + s.dx * 2.6, s.dy * 1.45, 0);
+		scene.haze.position.set(base + s.dx * 19, s.dy * 13, -23);
+		scene.haze.material.opacity = still ? 0 : 0.14 + 0.055 * Math.sin(t * 1.24);
+		scene.wisps.rotation.y = -yaw * 0.84;
+		scene.wisps.position.set(
+			4 * Math.sin(t * 0.11) - s.dx * 6,
+			2 * Math.cos(t * 0.15) - s.dy * 4,
+			0,
+		);
+		scene.glints.forEach((star, i) => {
+			star.material.opacity =
+				0.53 + 0.4 * Math.sin(t * (0.75 + (i % 4) * 0.32) + i * 11);
+		});
+
 		dust.material.opacity = 0.48 + 0.48 * arc;
 		dust.material.size = 0.048 + 0.098 * arc;
-		dust.position.y = 0.45 * Math.sin(t * 0.28);
+		dust.position.set(
+			0.72 * Math.sin(t * 0.24) - s.dx * 0.56,
+			0.54 * Math.cos(t * 0.28) - s.dy * 0.41,
+			0,
+		);
 		belt.rotation.y = t * 0.018;
 		planets.forEach(({ body, uniforms }, j) => {
 			body.visible = Math.abs(s.x - j * gap) < 65;
@@ -239,27 +377,24 @@ function Orbit({ still, ready, fail }: Props) {
 			d.rotation.y = (j === 5 ? -0.93 : -0.61) + 0.18 * Math.sin(t * 0.25 + j);
 			d.scale.setScalar(phone ? 0.52 : 1);
 		});
-		const home = Math.max(0, 1 - s.x / 38);
-		ship.position.set(
-			base +
-				(phone ? 0 : w * 1.78) * (1 - arc) +
-				arc * (dir * 2.7 + s.dx * (phone ? 0.8 : 2.9)),
-			(phone ? -0.8 : -1.76 + home * 0.94) +
-				arc * (3.8 + s.dy * 2) +
-				0.067 * Math.sin(t * 0.7),
-			5.5 + arc * 12,
-		);
+		ship.position.set(shipX, shipY, shipZ);
+		ship.rotation.order = "YXZ";
 		ship.rotation.set(
-			0.36 + Math.sin(t * 0.45) * 0.06,
-			-0.68 + arc * (0.68 - dir * 0.95) + s.dx * 0.14,
-			0.32 - dir * arc * 0.65 - arc * s.dx * 0.48 + s.dy * 0.12,
+			0.36 - turn * 0.32 + 0.048 * Math.sin(t * 0.55),
+			-0.83 * (1 - turn) - dir * turn * (s.guide ? 1.48 : 0.36) + s.dx * 0.11,
+			0.24 * (1 - turn) - dir * bank * 0.79 - turn * s.dx * 0.42 + s.dy * 0.1,
 		);
 		ship.scale.setScalar(
-			(phone ? 0.15 : 0.25) + home * (phone ? 0.12 : 0.34) + arc * 0.42,
+			(phone ? 0.135 : 0.219) +
+				home * (phone ? 0.109 : 0.31) +
+				turn * (phone ? 0.21 : 0.36),
 		);
-		for (const j of jets) {
-			j.scale.setScalar(2.15 + arc * 3.8 + 0.1 * Math.sin(t * 24));
-		}
+		const thrust = 0.12 + turn * (1.12 - 0.72 * u);
+		scene.plumes.forEach((p) => {
+			p.scale.z = thrust * (2.4 + 0.09 * Math.sin(t * 34));
+		});
+		for (const j of jets)
+			j.scale.setScalar(1.29 + thrust * 2.36 + 0.057 * Math.sin(t * 22));
 	});
 	return (
 		<>

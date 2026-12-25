@@ -68,75 +68,203 @@ function kit() {
 }
 export function craft() {
 	const ship = new T.Group(),
-		{ add, box, tube, finish } = kit();
-	tube(0, 0, -0.24, 0.39, 2.65, ivory, 0.32);
-	tube(0, 0, -1.96, 0.08, 0.82, ivory, 0.39);
-	tube(0, 0, 1.21, 0.32, 0.33, iron);
-	add(
-		new T.SphereGeometry(1, 20, 12).scale(0.25, 0.23, 0.69),
-		0x172c44,
-		0,
-		0.24,
-		-1.02,
+		{ add, tube, box, finish } = kit();
+	// Cross sections along the keel. Paired bevels catch the rim light.
+	const hull = new T.BufferGeometry(),
+		vertices: number[] = [];
+	const sections = [
+		[-3.12, 0.045, 0.04],
+		[-2.48, 0.27, 0.15],
+		[-1.24, 0.48, 0.31],
+		[-0.48, 0.63, 0.35],
+		[0.7, 0.76, 0.29],
+		[1.59, 0.5, 0.18],
+	];
+	const profile = [
+		[1, 0],
+		[0.67, 1],
+		[-0.67, 1],
+		[-1, 0],
+		[-0.64, -0.73],
+		[0.64, -0.73],
+	];
+	for (const [z, w, h] of sections)
+		for (const [x, y] of profile) vertices.push(x * w, y * h, z);
+	const indices: number[] = [];
+	for (let i = 0; i < sections.length - 1; i++)
+		for (let j = 0; j < 6; j++) {
+			const a = i * 6 + j,
+				b = i * 6 + ((j + 1) % 6);
+			indices.push(a, b, a + 6, b, b + 6, a + 6);
+		}
+	hull.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+	hull.setIndex(indices);
+	const shell = hull.toNonIndexed();
+	shell.computeVertexNormals();
+	add(shell, 0xadb6c0);
+	tube(0, 0, -3.2, 0.014, 0.32, iron);
+	tube(0, 0, 1.54, 0.205, 0.21, carbon);
+	const canopy = new T.Mesh(
+		new T.SphereGeometry(1, 36, 24),
+		new T.MeshPhongMaterial({
+			color: 0x123552,
+			specular: 0xbbeeff,
+			shininess: 38,
+		}),
 	);
+	canopy.scale.set(0.291, 0.263, 0.87);
+	canopy.position.set(0, 0.235, -1.14);
+	ship.add(canopy);
+	for (const z of [-1.52, -0.81]) {
+		add(
+			new T.TorusGeometry(0.271, 0.015, 6, 36).scale(0.99, 0.92, 1),
+			iron,
+			0,
+			0.235,
+			z,
+		);
+	}
+	for (let i = 0; i < 15; i++)
+		box(
+			0,
+			0.353 - i * 0.006,
+			-0.23 + 0.106 * i,
+			0.35,
+			0.041,
+			0.078,
+			i % 4 === 0 ? iron : carbon,
+		);
 	for (const side of [-1, 1]) {
-		const shape = new T.Shape();
-		shape.moveTo(0.21, -1.5);
-		shape.lineTo(1.96, 1.24);
-		shape.lineTo(1.85, 1.49);
-		shape.lineTo(0.21, 0.89);
-		shape.closePath();
-		const wing = new T.ExtrudeGeometry(shape, {
-			depth: 0.052,
-			bevelThickness: 0.02,
-			bevelSize: 0.024,
-			bevelSegments: 1,
-		}).rotateX(Math.PI / 2);
-		if (side < 0) wing.rotateZ(Math.PI);
-		add(wing, ivory);
-
-		const x = side * 0.58;
-		tube(x, 0, 0.54, 0.25, 1.56, iron, 0.3);
-		for (let j = 0; j < 12; j++)
+		// Swept lifting surfaces, segmented armour and inset trim.
+		function plate(
+			points: number[][],
+			height: number,
+			thick: number,
+			c: number,
+		) {
+			const shape = new T.Shape(
+				points.map(([x, z]) => new T.Vector2(x * side, z)),
+			);
+			const geo = new T.ExtrudeGeometry(shape, {
+				depth: thick,
+				bevelSize: 0.009,
+				bevelThickness: 0.007,
+				bevelSegments: 1,
+			}).rotateX(Math.PI / 2);
+			add(geo, c, 0, height, 0);
+		}
+		plate(
+			[
+				[0.28, -1.86],
+				[2.52, 1.67],
+				[2.26, 1.75],
+				[0.37, 1.18],
+			],
+			0.035,
+			0.11,
+			iron,
+		);
+		plate(
+			[
+				[0.34, -1.75],
+				[2.41, 1.58],
+				[1.77, 1.34],
+				[0.39, 0.13],
+			],
+			0.064,
+			0.024,
+			ivory,
+		);
+		plate(
+			[
+				[1.02, 0.41],
+				[1.72, 1.32],
+				[1.09, 1.21],
+			],
+			0.078,
+			0.04,
+			0x96a1ac,
+		);
+		plate(
+			[
+				[1.25, -0.17],
+				[1.37, 0.014],
+				[1.37, 0.74],
+				[1.25, 0.58],
+			],
+			0.091,
+			0.032,
+			copper,
+		);
+		plate(
+			[
+				[0.28, -1.74],
+				[0.61, -1.13],
+				[0.62, 0.46],
+				[0.26, -0.21],
+			],
+			0.236,
+			0.14,
+			ivory,
+		);
+		const x = side * 0.8;
+		tube(x, 0, 0.34, 0.15, 2.3, iron, 0.34);
+		for (let j = 0; j < 17; j++) {
 			tube(
 				x,
 				0,
-				0.04 + j * 0.11,
-				0.294,
-				0.089,
-				j === 3 || j === 4 ? copper : j < 8 ? ivory : carbon,
+				-0.39 + j * 0.124,
+				j < 3 ? 0.22 + j * 0.028 : 0.313,
+				0.11,
+				j < 2 || j > 12 ? iron : j === 4 ? copper : ivory,
 			);
-		tube(x, 0, 1.42, 0.26, 0.4, carbon, 0.21);
-		tube(x, 0, 1.65, 0.22, 0.12, iron, 0.25);
-		box(x, 0.37, 0.96, 0.055, 0.74, 0.54, iron, -side * 0.37);
-		box(x + side * 0.11, 0.66, 0.96, 0.065, 0.09, 0.54, copper, -side * 0.37);
-		tube(side * 1.8, 0, 1.19, 0.057, 0.79, iron);
-		for (let j = 0; j < 7; j++)
+		}
+		tube(x, 0, 1.75, 0.31, 0.46, carbon, 0.25);
+		for (let k = 0; k < 18; k++) {
+			const a = (k * tau) / 18;
 			box(
-				side * (0.91 + j * 0.103),
-				0.044,
-				0.79 + j * 0.05,
-				0.083,
-				0.018,
-				0.51 - j * 0.043,
-				j === 4 ? copper : iron,
+				x + 0.271 * Math.cos(a),
+				0.271 * Math.sin(a),
+				1.83,
+				0.053,
+				0.067,
+				0.33,
+				k % 3 ? iron : 0x788595,
+				a,
 			);
-		for (let j = 0; j < 13; j++)
-			box(
-				side * 0.29,
-				0.24,
-				-0.52 + j * 0.114,
-				0.103,
-				0.06,
-				0.074,
-				j % 4 ? carbon : copper,
-			);
-		const lamp = new T.Mesh(
-			new T.CircleGeometry(0.197, 32),
-			new T.MeshBasicMaterial({ color: 0xb9faff }),
+		}
+		tube(x, 0, 2, 0.271, 0.066, iron);
+		for (const r of [0.226, 0.186, 0.139])
+			add(new T.TorusGeometry(r, 0.012, 6, 30), carbon, x, 0, 2.04);
+		for (let j = 0; j < 9; j++)
+			box(x, 0.318, 0.01 + j * 0.094, 0.22, 0.026, 0.045, iron);
+		const fin = new T.Shape([
+			new T.Vector2(0, 0.12),
+			new T.Vector2(0.94, 1.27),
+			new T.Vector2(0.92, 1.63),
+			new T.Vector2(0, 1.39),
+		]);
+		const tail = new T.ExtrudeGeometry(fin, {
+			depth: 0.047,
+			bevelEnabled: false,
+		})
+			.rotateX(Math.PI / 2)
+			.rotateZ(Math.PI / 2);
+		add(tail, iron, x, 0.14, 0, -side * 0.46);
+		box(x + side * 0.37, 0.89, 1.34, 0.055, 0.094, 0.41, copper, -side * 0.46);
+		tube(2.31 * side, 0.046, 1.48, 0.041, 0.74, carbon);
+		const light = new T.Mesh(
+			new T.SphereGeometry(0.033, 8, 6),
+			new T.MeshBasicMaterial({ color: side < 0 ? 0xff3817 : 0x42ffda }),
 		);
-		lamp.position.set(x, 0, 1.715);
-		ship.add(lamp);
+		light.position.set(side * 2.31, 0.046, 1.86);
+		ship.add(light);
+		const core = new T.Mesh(
+			new T.CircleGeometry(0.186, 36),
+			new T.MeshBasicMaterial({ color: 0xbdfaff }),
+		);
+		core.position.set(x, 0, 2.045);
+		ship.add(core);
 	}
 	ship.add(finish());
 	return ship;

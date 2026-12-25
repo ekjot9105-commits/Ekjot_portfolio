@@ -43,9 +43,9 @@ export function planet(i: number, maps: T.Texture[]) {
  void main(){
  vec3 n=normalize(N),v=normalize(V),sun=normalize(vec3(-.78,.53,-.43));
  float d=dot(n,sun),edge=pow(1.-max(0.,dot(n,v)),3.);
- vec2 q=st+vec2(.001*t,0.);
+ vec2 q=st+vec2(.003*t,0.);
  float rock=texture2D(moon,q).r;
- float dust=texture2D(cloud,q+vec2(t*.0015,0.)).b;
+ float dust=texture2D(cloud,q+vec2(t*.0027,0.)).b;
  vec3 col;
  if(kind==0.){
  vec3 land=texture2D(day,q).rgb;
