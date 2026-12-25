@@ -85,3 +85,78 @@
 	width: 100%;
 	margin: 10px 0 16px;
 }
+.orrery {
+	perspective: 950px;
+	display: grid;
+	place-items: center;
+	margin: 18px auto;
+	width: min(100%, 500px);
+	aspect-ratio: 1.54;
+	background: radial-gradient(ellipse, #fec06833, transparent 57%);
+}
+.orbitPlane,
+.orbitTrack {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	transform-style: preserve-3d;
+}
+.orbitPlane {
+	pointer-events: none;
+	width: 92%;
+	height: auto;
+	position: relative;
+	transform: rotateX(53deg);
+}
+.orrery {
+	grid-template-rows: 100%;
+	grid-template-columns: 100%;
+}
+.orbitPlane:before {
+	content: "";
+	width: 7%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: #fff3cf;
+	box-shadow:
+		0 0 14px #ffa444,
+		0 0 50px #ff6d22;
+	transform: rotateX(-53deg);
+}
+.orbitTrack {
+	position: absolute;
+	border: 1px solid #90baff50;
+	border-radius: 50%;
+	pointer-events: none;
+}
+.orbitTrack button {
+	pointer-events: auto;
+	position: absolute;
+	transform: translate(-50%, -50%) rotateX(-53deg);
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+	padding: 4px;
+	font: 11px monospace;
+	color: #d7edff;
+	text-shadow: 0 1px 5px #000;
+}
+.orbitTrack i {
+	width: clamp(16px, 4vw, 27px);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background-image:
+		radial-gradient(circle at 28% 25%, #fff9, transparent 28%, #020716cf 74%),
+		repeating-linear-gradient(12deg, transparent 0 3px, #1112 4px);
+	box-shadow: inset 0 0 2px #fff8;
+}
+.orbitTrack button:is(:hover, :focus-visible, [aria-current]) i {
+	outline: 1px solid coral;
+	outline-offset: 3px;
+	box-shadow: 0 0 15px #fe814d88;
+}
+
+.archive p {
+	white-space: normal;
+	text-transform: none;
+}

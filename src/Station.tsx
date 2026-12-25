@@ -116,7 +116,7 @@ export function Ambience() {
 					filter.frequency.value = 510;
 					gain.gain.value = 0.14;
 					gust.frequency.value = 0.085;
-					depth.gain.value = 220;
+					depth.gain.value = 72;
 					gust.connect(depth).connect(filter.frequency);
 					gust.start();
 					wind.buffer = buffer;
@@ -138,20 +138,43 @@ export function Ambience() {
 					level.gain.value = 0;
 					radio.connect(band).connect(level).connect(stereo);
 					radio.start();
+					// Cabin resonance stays centered while exhaust moves across the stereo field.
+					const motor = ctx.createOscillator(),
+						rumble = ctx.createGain();
+					motor.frequency.value = 54;
+					rumble.gain.value = 0;
+					motor.connect(rumble).connect(ctx.destination);
+					motor.start();
+					const exhaust = ctx.createBufferSource(),
+						nozzle = ctx.createBiquadFilter(),
+						burn = ctx.createGain();
+					exhaust.buffer = buffer;
+					exhaust.loop = true;
+					nozzle.type = "bandpass";
+					nozzle.Q.value = 1.7;
+					burn.gain.value = 0;
+					exhaust.connect(nozzle).connect(burn).connect(stereo);
+					exhaust.start(0, 2.7);
 					let last = sound.signal;
 					timer.current = window.setInterval(() => {
 						if (ctx.state !== "running") return;
 						const now = ctx.currentTime;
-						stereo.pan.setTargetAtTime(sound.pan, now, 0.1);
+						const power = sound.power;
+						motor.frequency.setTargetAtTime(49 + power * 34, now, 0.24);
+						rumble.gain.setTargetAtTime(0.018 + power * 0.036, now, 0.19);
+						nozzle.frequency.setTargetAtTime(320 + power * 1140, now, 0.14);
+						burn.gain.setTargetAtTime(power * power * 0.18, now, 0.13);
+						stereo.pan.setTargetAtTime(sound.pan * 0.52, now, 0.23);
 						filter.frequency.setTargetAtTime(
 							230 + sound.power * 590,
 							now,
 							0.22,
 						);
-						gain.gain.setTargetAtTime(0.09 + sound.power * 0.23, now, 0.2);
+						gain.gain.setTargetAtTime(0.078 + sound.power * 0.13, now, 0.2);
 						if (last !== sound.signal) {
 							last = sound.signal;
-							level.gain.setValueAtTime(0.14, now);
+							band.frequency.setTargetAtTime(1420 + last * 148, now, 0.04);
+							level.gain.setTargetAtTime(0.085, now, 0.018);
 							level.gain.setTargetAtTime(0, now + 0.16, 0.08);
 						}
 					}, 100);
@@ -197,7 +220,7 @@ export function Log({ room, fly }: { room: number; fly: (i: number) => void }) {
 				className="log"
 				onClick={() => dialog.current?.showModal()}
 			>
-				◉ EKO {count}/7
+				◉ Map {count}/7
 			</button>
 			<dialog className="archive" ref={dialog} aria-label="Flight log">
 				<div className="bar">
@@ -208,9 +231,53 @@ export function Log({ room, fly }: { room: number; fly: (i: number) => void }) {
 				</div>
 				<h2>{count === 7 ? "Expedition complete" : "Flight log"}</h2>
 				<p>
-					Choose an orbit. Move the pointer during flight to steer the ship.
-					Press Escape to skip.
+					Select a planet to fly there. Move the pointer to steer. Press Escape
+					to skip.
 				</p>
+				<nav className="orrery" aria-label="Orbit map">
+					<div className="orbitPlane">
+						{names.map((name, i) => {
+							const angle = [3.4, 0.64, 4.7, 2.53, 5.66, 1.31, 3.62][i];
+							const radius = 12 + i * 5.9;
+							return (
+								<div
+									key={name}
+									className="orbitTrack"
+									style={{ width: radius * 2 + "%" }}
+								>
+									<button
+										type="button"
+										aria-label={"Set course for " + name}
+										aria-current={room + 1 === i ? "location" : undefined}
+										style={{
+											left: 50 + 50 * Math.cos(angle) + "%",
+											top: 50 + 50 * Math.sin(angle) + "%",
+										}}
+										onClick={() => {
+											dialog.current?.close();
+											if (i !== room + 1) fly(i - 1);
+										}}
+									>
+										<i
+											style={{
+												backgroundColor: [
+													"#42a6ff",
+													"#efd7a8",
+													"#fa764d",
+													"#ffbb49",
+													"#75e6fa",
+													"#ae8aff",
+													"#ffa189",
+												][i],
+											}}
+										/>
+										{name}
+									</button>
+								</div>
+							);
+						})}
+					</div>
+				</nav>
 				{names.map((n, i) => (
 					<button
 						className="logrow"
