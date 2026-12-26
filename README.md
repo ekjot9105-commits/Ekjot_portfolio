@@ -1,5 +1,7 @@
 # BEYOND
 
+[Development roadmap](docs/BEYOND_PLAN.md)
+
 An interactive portfolio in seven orbits. [Watch the flight](docs/beyond/tour.mp4) or [preview the opening](docs/beyond/origin.jpg).
 
 Run npm ci and npm run dev. Run npm run build, npm test and npm run test:e2e for production checks.
