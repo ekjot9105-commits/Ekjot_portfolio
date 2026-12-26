@@ -3,11 +3,16 @@ import { sound } from "./telemetry";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as T from "three";
-import { craft, facility } from "./hardware";
+import { craft, facility, freighter, nozzle } from "./hardware";
 import { gap, planet } from "./planets";
 import { useTrip, settle } from "./navigation";
 import { usePilot, type Controls } from "./pilot";
-type Props = Controls & { still: boolean; ready: () => void; fail: () => void };
+type Props = Controls & {
+	exploring: boolean;
+	still: boolean;
+	ready: () => void;
+	fail: () => void;
+};
 function build(maps: T.Texture[]) {
 	// Longitude advances beyond one revolution. Repeat U without wrapping the poles.
 	for (const map of maps) {
@@ -91,6 +96,15 @@ function build(maps: T.Texture[]) {
 		parent.add(sprite);
 		return sprite;
 	}
+	const bells = [-1, 1].map((side) => {
+		const bell = nozzle();
+		bell.position.set(side * 0.8, 0, 1.943);
+		ship.add(bell);
+		return bell;
+	});
+	const bounce = new T.PointLight(0x85bbff, 1, 5, 2);
+	ship.add(bounce);
+	bounce.position.set(0, -1.8, -0.5);
 	const jets = [-1, 1].map((side) =>
 		lamp(ship, side * 0.8, 0, 2.1, 2.1, 0x5ecaff),
 	);
@@ -125,10 +139,10 @@ function build(maps: T.Texture[]) {
 	const attitude = [-1, 1].map((side) =>
 		lamp(ship, side * 1.14, 0, 1.29, 0.3, 0x99eaff),
 	);
-	const visitor = craft();
+	const visitor = freighter();
 	visitor.scale.setScalar(0.24);
 	root.add(visitor);
-	for (const side of [-1, 1]) lamp(visitor, 0.8 * side, 0, 2.09, 2.6, 0x86cfff);
+	for (const side of [-1, 1]) lamp(visitor, 0.8 * side, 0, 2.48, 2.6, 0x86cfff);
 	const comet = lamp(root, 0, 0, -65, 2.5, 0xbbecff);
 	for (let k = 1; k <= 32; k++) {
 		const tail = lamp(
@@ -249,6 +263,7 @@ function build(maps: T.Texture[]) {
 	belt.rotation.z = 0.38;
 	root.add(belt);
 	const { sky, noise } = galaxy(rand);
+	for (const p of planets) p.uniforms.tile.value = noise;
 	stars.add(sky);
 	// A denser belt follows the same inclined plane as the galactic dust.
 	const cluster = field(21000, 0.94, false);
@@ -276,6 +291,8 @@ function build(maps: T.Texture[]) {
 		),
 	);
 	return {
+		bells,
+		bounce,
 		sun,
 		key,
 		visitor,
@@ -302,7 +319,7 @@ function build(maps: T.Texture[]) {
 		glow,
 	};
 }
-function Orbit({ still, ready, fail, mode, change }: Props) {
+function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 	const maps = useLoader(T.TextureLoader, [
 		"./earth_day_4096.jpg",
 		"./earth_night_4096.jpg",
@@ -313,6 +330,7 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 	const gl = useThree((s) => s.gl);
 	const state = useRef({
 		id: -1,
+		focus: 0,
 		from: 0,
 		x: 0,
 		u: 1,
@@ -372,6 +390,9 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 			w = Math.min(camera.aspect, 1.88);
 		s.dx = T.MathUtils.damp(s.dx, still ? 0 : pointer.x, 3, dt);
 		s.dy = T.MathUtils.damp(s.dy, still ? 0 : pointer.y, 3, dt);
+		s.focus = still
+			? Number(exploring)
+			: T.MathUtils.damp(s.focus, Number(exploring), 5, dt);
 		const base = s.x + (phone ? 6.4 : 0);
 		// Lead the turn, follow the burn, then counter-bank on insertion.
 		const turn =
@@ -412,12 +433,14 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 				range * Math.sin(yaw) +
 				s.dx * 0.052 +
 				drift * 0.065,
-			(phone ? -3 : 0) * (1 - turn) + turn * (shipY + 1.85) + s.dy * 0.036,
+			(phone ? -3 + 2.5 * s.focus : 0) * (1 - turn) +
+				turn * (shipY + 1.85) +
+				s.dy * 0.036,
 			shipZ + range * Math.cos(yaw),
 		);
 		camera.lookAt(
 			base + turn * (shipX - base + dir * (s.guide ? 5 : 0.8)),
-			(phone ? -3 : 0) * (1 - turn) + turn * (shipY - 0.08),
+			(phone ? -3 + 2.5 * s.focus : 0) * (1 - turn) + turn * (shipY - 0.08),
 			-5 + turn * (shipZ + 5 - 5 * Math.cos(yaw)),
 		);
 		camera.rotateZ(-dir * bank * 0.117 + sweep * 0.055);
@@ -467,6 +490,13 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 			}
 			body.visible = Math.abs(s.x - j * gap) < 65;
 			uniforms.t.value = t;
+			if (j === 5) {
+				const debris = body.getObjectByName("ring ice");
+				if (debris) {
+					debris.rotation.z = t * 0.012;
+					debris.visible = Math.abs(s.x - j * gap) < 22;
+				}
+			}
 			const a = t * 0.093 + j * 1.7 - 0.44;
 			const sunAxis = new T.Vector3(-0.78, 0.53, -0.43).normalize();
 			const orbitalAxis = new T.Vector3(0.49, 0, -0.88).normalize();
@@ -481,7 +511,7 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 			d.visible = Math.abs(s.x - gap * (j + 1)) < 52;
 			d.position.set(
 				(j + 1) * gap + (phone ? 5.15 : w * (j === 4 ? 1.93 : 2.8)),
-				phone ? 0.61 : [2.35, 2.12, -1.84, 2.4, 2.65, 2.3][j],
+				phone ? 0.61 : [2.35, 2.12, -0.48, 2.4, 2.65, 2.3][j],
 				-0.4,
 			);
 			d.rotation.z = 0.28 + j * 0.68 + t * 0.051;
@@ -559,11 +589,21 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 		scene.attitude.forEach(
 			(light, i) =>
 				void light.scale.setScalar(
-					0.025 + Math.max(0, (i ? 1 : -1) * bank) * 1.25,
+					0.025 + Math.max(0, (i ? 1 : -1) * bank * dir) * 1.25,
 				),
 		);
 		const thrust = 0.12 + arc * (1.33 - 0.84 * u);
-		scene.plumes.forEach((p) => {
+		scene.bounce.color.copy(planets[Math.round(s.x / gap)].uniforms.hue.value);
+		scene.bounce.intensity = 1.6 + 0.7 * (1 - exposure);
+		scene.plumes.forEach((p, i) => {
+			const bell = scene.bells[i];
+			bell.rotation.set(0.095 * bank * (i ? 1 : -1), -0.14 * dir * bank, 0);
+			p.rotation.copy(bell.rotation);
+			bell.material.emissive.setRGB(
+				0.018 * thrust,
+				0.085 * thrust,
+				0.14 * thrust,
+			);
 			p.scale.z = thrust * (2.4 + 0.09 * Math.sin(t * 34));
 		});
 		for (const j of jets)
@@ -581,7 +621,11 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 export default function World(props: Props) {
 	if (!supported) throw Error("WebGL unavailable");
 	return (
-		<Canvas dpr={[1, 1.5]} camera={{ near: 0.08, far: 310 }}>
+		<Canvas
+			frameloop={props.still ? "demand" : "always"}
+			dpr={[1, 1.5]}
+			camera={{ near: 0.08, far: 310 }}
+		>
 			<Orbit {...props} />
 		</Canvas>
 	);

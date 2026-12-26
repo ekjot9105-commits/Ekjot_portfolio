@@ -20,6 +20,10 @@ export const email = "ekjot2727@gmail.com";
 export const projects = [
 	{
 		slug: "drishti",
+		problem:
+			"Reviewing hours of footage makes brief safety incidents easy to miss.",
+		result:
+			"Operators can replay flagged incidents and export a report for review.",
 		name: "DRISHTI",
 		title: "Safety monitoring for existing cameras",
 		repo: "DRISHTI",
@@ -33,6 +37,10 @@ export const projects = [
 	},
 	{
 		slug: "lecture",
+		problem:
+			"Students often remember a concept but forget which recording covered it.",
+		result:
+			"A question retrieves relevant lecture passages before the model generates an answer.",
 		name: "Lecture AI",
 		title: "A teaching assistant for recorded lectures",
 		repo: "rag_based_AI",
@@ -46,6 +54,9 @@ export const projects = [
 	},
 	{
 		slug: "lexora",
+		problem: "Small changes in agreement terms can be hard to spot.",
+		result:
+			"Readers can compare clauses side by side and check the original wording.",
 		name: "Lexora",
 		title: "Comparing legal documents",
 		repo: "Legal-Document-Intelligence-Platform",
@@ -59,12 +70,16 @@ export const projects = [
 	},
 	{
 		slug: "station",
+		problem:
+			"A cinematic introduction can slow down someone reviewing a résumé.",
+		result:
+			"Visitors can open a printable overview without loading the 3D scene.",
 		name: "BEYOND",
 		title: "A portfolio you can explore",
 		repo: "Ekjot_portfolio",
 		tools: "React · TypeScript · Three.js · WebGL",
 		summary:
-			"I designed and built this site for two kinds of visitors. You can follow the signal into the mountains or jump straight to a project from the header.",
+			"I designed and built this site for two kinds of visitors. Fly between seven orbits or open a project directly from the header.",
 		detail:
 			"I built a spacecraft, rotating research facilities and a continuous camera route in Three.js. I used instancing for debris and shaders for atmospheric lighting. Each chapter has a direct link and a lightweight reading view.",
 		limit:
@@ -75,7 +90,7 @@ export const pulls = [
 	[
 		878,
 		"PDF evaluation",
-		"I corrected the page count per student and added a clear error for unreadable files.",
+		"I corrected the default from two pages per child to three. Corrupt PDFs now return HTTP 400 instead of leaving the request hanging.",
 	],
 	[
 		873,
@@ -85,7 +100,7 @@ export const pulls = [
 	[
 		877,
 		"Assessment modes",
-		"I mapped concepts to written, observed or combined assessment modes.",
+		"I mapped 29 Balvatika concepts to written, observed or combined assessment modes.",
 	],
 	[
 		864,

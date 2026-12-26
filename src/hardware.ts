@@ -107,14 +107,43 @@ export function craft() {
 	const canopy = new T.Mesh(
 		new T.SphereGeometry(1, 36, 24),
 		new T.MeshPhongMaterial({
-			color: 0x123552,
+			color: 0x184169,
+			transparent: true,
+			opacity: 0.57,
+			depthWrite: false,
 			specular: 0xbbeeff,
-			shininess: 38,
+			shininess: 92,
 		}),
 	);
 	canopy.scale.set(0.291, 0.263, 0.87);
 	canopy.position.set(0, 0.235, -1.14);
 	ship.add(canopy);
+	// Seat, headrest, instrument hood and backlit displays behind the glazing.
+	box(0, 0.366, -0.91, 0.29, 0.14, 0.12, carbon);
+	box(0, 0.437, -0.92, 0.19, 0.067, 0.085, iron);
+	box(0, 0.336, -1.49, 0.38, 0.07, 0.14, carbon);
+	for (const side of [-1, 1]) {
+		box(side * 0.154, 0.355, -1.14, 0.043, 0.053, 0.48, iron);
+		for (let j = 0; j < 4; j++)
+			box(
+				side * 0.154,
+				0.384,
+				-1.24 + j * 0.067,
+				0.032,
+				0.008,
+				0.03,
+				j === 0 ? copper : 0x83efff,
+			);
+	}
+	add(
+		new T.TorusGeometry(1, 0.026, 8, 60).scale(0.299, 0.88, 0.4),
+		carbon,
+		0,
+		0.268,
+		-1.14,
+		0,
+		Math.PI / 2,
+	);
 	for (const z of [-1.52, -0.81]) {
 		add(
 			new T.TorusGeometry(0.271, 0.015, 6, 36).scale(0.99, 0.92, 1),
@@ -325,7 +354,35 @@ export function craft() {
 				iron,
 			);
 	}
+	// Raised service doors above the fuel cells and a recessed stern radiator.
+	for (const side of [-1, 1]) {
+		const x = side * 0.8;
+		box(x, 0.306, 1.016, 0.25, 0.031, 0.34, carbon);
+		box(x, 0.326, 1.016, 0.225, 0.017, 0.3, 0x8896a6);
+		for (const offset of [-0.085, 0.085]) {
+			for (const z of [0.9, 1.13])
+				add(
+					new T.CylinderGeometry(0.012, 0.012, 0.01, 6),
+					carbon,
+					x + offset,
+					0.338,
+					z,
+				);
+		}
+		for (let k = 0; k < 4; k++)
+			box(x, 0.337, 0.962 + k * 0.037, 0.135, 0.008, 0.019, iron);
+		for (const rail of [-1, 1]) {
+			const pipeX = x + rail * 0.202;
+			tube(pipeX, 0.243, 1.18, 0.021, 0.72, 0xbd906b);
+			for (const z of [0.84, 1.14, 1.52])
+				tube(pipeX, 0.243, z, 0.032, 0.05, iron);
+		}
+		box(side * 0.34, 0.157, 1.53, 0.28, 0.13, 0.14, iron);
+		for (let k = 0; k < 5; k++)
+			box(side * (0.24 + 0.05 * k), 0.16, 1.607, 0.028, 0.096, 0.018, carbon);
+	}
 	const skin = finish();
+	skin.material.metalness = 1;
 	skin.material.onBeforeCompile = (shader) => {
 		shader.vertexShader =
 			"varying vec3 plating;\n" +
@@ -348,15 +405,80 @@ export function craft() {
  float seam=(1.-smoothstep(.0,.019+aa,min(dist.x,dist.y)))*(.016/(aa+.016));
  float rivet=1.-smoothstep(.012,.024+aa,length(dist-.065));
  float alloy=fract(sin(dot(floor(grid),vec2(41.1,29.7)))*893.);
- float grit=fract(sin(dot(floor(panel*vec2(489.,84.)),vec2(34.1,93.7)))*3212.);
+ float grit=.5+.5*sin(panel.x*440.+sin(panel.y*13.))*(1.-smoothstep(.002,.014,fwidth(panel.x)));
  float heat=smoothstep(1.16,2.02,plating.z);
- roughnessFactor=.31+.28*grit+.19*seam+.13*heat;
+ float paint=smoothstep(.28,.6,diffuseColor.g);
+ float metal=smoothstep(.006,.029,diffuseColor.b)*(1.-paint);
+ roughnessFactor=mix(.56,.24+.16*grit,metal)+.14*seam+.1*heat-.19*paint;
+ float rim=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),4.);
+ diffuseColor.rgb+=vec3(.09,.16,.23)*rim*(.24+metal);
  diffuseColor.rgb*=vec3(1.,1.-heat*.17,1.-heat*.29)*(.84+.085*grit+.12*alloy-.52*seam-.32*rivet);
  `,
 			);
+		shader.fragmentShader = shader.fragmentShader.replace(
+			"#include <metalnessmap_fragment>",
+			"#include <metalnessmap_fragment>\nmetalnessFactor=.08+.69*metal;",
+		);
 	};
 	ship.add(skin);
 	return ship;
+}
+// One rigid draw call per engine. The petals pivot together around the throat.
+export function nozzle() {
+	const { box, add, finish } = kit();
+	add(new T.TorusGeometry(0.268, 0.023, 8, 36), iron);
+	for (let k = 0; k < 18; k++) {
+		const a = (k * tau) / 18;
+		box(
+			0.257 * Math.cos(a),
+			0.257 * Math.sin(a),
+			0.116,
+			0.039,
+			0.079,
+			0.234,
+			k % 3 ? 0x687384 : 0xb89e89,
+			a,
+		);
+		box(
+			0.28 * Math.cos(a),
+			0.28 * Math.sin(a),
+			0.068,
+			0.018,
+			0.032,
+			0.14,
+			carbon,
+			a,
+		);
+	}
+	const mesh = finish();
+	mesh.material.metalness = 0.71;
+	mesh.material.roughness = 0.32;
+	return mesh;
+}
+
+// A long cargo spine with strapped pressure tanks and folding radiator panels.
+export function freighter() {
+	const { box, tube, finish } = kit();
+	box(0, 0, 0, 0.68, 0.64, 5.3, iron);
+	tube(0, 0, -2.75, 0.47, 0.79, ivory, 0.68);
+	tube(0, 0, -3.15, 0.39, 0.09, blue);
+	for (const side of [-1, 1]) {
+		const x = side * 0.8;
+		for (let k = 0; k < 3; k++) {
+			const z = -1.65 + k * 1.28;
+			tube(x, 0, z, 0.51, 1.15, k === 1 ? copper : ivory);
+			for (const offset of [-0.46, 0.46])
+				tube(x, 0, z + offset, 0.54, 0.11, iron);
+		}
+		box(side * 0.74, 0, 1.66, 1.54, 0.31, 0.3, iron);
+		tube(x, 0, 1.95, 0.34, 0.86, carbon, 0.46);
+		tube(x, 0, 2.41, 0.31, 0.06, 0x76cfff);
+		box(side * 1.49, 0.59, 0, 3, 0.09, 0.1, iron);
+		box(side * 0.33, 0.34, 0, 0.12, 0.58, 0.18, iron);
+		for (let k = 0; k < 7; k++)
+			box(side * 2.1, 0.61, (k - 3) * 0.31, 1.68, 0.045, 0.28, blue);
+	}
+	return finish();
 }
 export function facility(id: number) {
 	const { add, box, tube, finish } = kit();
@@ -510,6 +632,24 @@ export function facility(id: number) {
 				-Math.PI / 2,
 			);
 		}
+	}
+	// Bearing race, service bolts and a folded communications boom.
+	add(new T.TorusGeometry(0.51, 0.043, 8, 48), iron, 0, 0, 1.56);
+	for (let k = 0; k < 16; k++) {
+		const a = (k * tau) / 16;
+		tube(
+			0.51 * Math.cos(a),
+			0.51 * Math.sin(a),
+			1.61,
+			0.029,
+			0.093,
+			k % 4 ? ivory : copper,
+		);
+	}
+	if (id !== 6) {
+		box(0, 0.68, -1.36, 0.074, 0.67, 0.076, iron);
+		tube(0, 0.99, -1.42, 0.043, 1.22, ivory);
+		tube(0, 0.99, -2.04, 0.077, 0.12, copper);
 	}
 	const mesh = finish();
 	mesh.rotation.set(0.47, -0.63, 0.32);

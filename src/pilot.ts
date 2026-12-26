@@ -1,5 +1,5 @@
-import * as T from "three";
-import { useEffect, useRef } from "react";
+﻿import * as T from "three";
+import { useCallback, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useTrip } from "./navigation";
 
@@ -14,6 +14,8 @@ export function usePilot(
 	docks: T.Mesh[],
 	planets: { body: T.Group }[],
 ) {
+	const invalidate = useThree((state) => state.invalidate);
+	const camera = useThree((state) => state.camera);
 	const el = useThree((s) => s.gl.domElement);
 	const s = useRef({
 		x: 0,
@@ -24,6 +26,27 @@ export function usePilot(
 		z: 0,
 		hover: "",
 	});
+	const ray = useRef(new T.Raycaster());
+	const identify = useCallback(
+		(room: number) => {
+			const dock = docks[room];
+			const targets: T.Object3D[] = [planets[room + 1].body.children[0]];
+			if (dock) targets.push(dock);
+			if (ship.visible)
+				targets.push(...ship.children.filter((o) => o instanceof T.Mesh));
+			const hit = ray.current.intersectObjects(targets, false)[0]?.object;
+			const name =
+				hit === dock && dock
+					? "Station"
+					: hit?.parent === ship
+						? "Ship"
+						: hit
+							? "Planet"
+							: "Space";
+			return name;
+		},
+		[docks, ship, planets],
+	);
 	useEffect(() => {
 		const v = s.current;
 		v.x = v.y = v.zoom = 0;
@@ -35,13 +58,14 @@ export function usePilot(
 			moved = false;
 		const hint = document.getElementById("scan");
 		function reset() {
+			invalidate();
 			drag = false;
 			el.style.cursor = "grab";
 			if (hint) hint.hidden = true;
 			v.hover = "";
 		}
 		function down(e: PointerEvent) {
-			if (useTrip.getState().intro) return;
+			if (!e.isPrimary || useTrip.getState().intro) return;
 			previousX = startX = e.clientX;
 			previousY = startY = e.clientY;
 			drag = true;
@@ -49,15 +73,22 @@ export function usePilot(
 			el.setPointerCapture(e.pointerId);
 		}
 		function move(e: PointerEvent) {
+			if (!e.isPrimary) return;
+			invalidate();
 			if (drag) {
 				if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6)
 					moved = true;
 				if (moved) {
-					v.x += (e.clientX - previousX) * 0.00155;
+					const limit = mode === "orbit" ? 0.83 : Math.PI;
+					v.x = T.MathUtils.clamp(
+						v.x + (e.clientX - previousX) * 0.00155,
+						-limit,
+						limit,
+					);
 					v.y = T.MathUtils.clamp(
 						v.y + (e.clientY - previousY) * 0.0012,
-						-0.74,
-						0.74,
+						mode === "orbit" ? -0.38 : -0.74,
+						mode === "orbit" ? 0.38 : 0.74,
 					);
 				}
 				previousX = e.clientX;
@@ -71,20 +102,41 @@ export function usePilot(
 			hint.style.left = Math.min(innerWidth - 190, e.clientX + 16) + "px";
 			hint.style.top = Math.min(innerHeight - 56, e.clientY + 18) + "px";
 		}
-		function up() {
+		function up(e: PointerEvent) {
+			if (!e.isPrimary) return;
+			invalidate();
 			if (!drag) return;
 			drag = false;
-			if (!moved && mode === "orbit" && v.hover === "Ship") change("cockpit");
-			else if (!moved && (v.hover === "Planet" || v.hover === "Station"))
+			if (moved || useTrip.getState().intro) return;
+			const rect = el.getBoundingClientRect();
+			ray.current.setFromCamera(
+				new T.Vector2(
+					(2 * (e.clientX - rect.left)) / rect.width - 1,
+					1 - (2 * (e.clientY - rect.top)) / rect.height,
+				),
+				camera,
+			);
+			const hit = identify(useTrip.getState().room);
+			if (mode === "orbit" && hit === "Ship") change("cockpit");
+			else if (hit === "Planet" || hit === "Station")
 				v.zoom = v.zoom ? 0 : 0.48;
 		}
 		function wheel(e: WheelEvent) {
+			invalidate();
 			e.preventDefault();
 			v.zoom = T.MathUtils.clamp(v.zoom - e.deltaY * 0.0007, -0.4, 0.85);
 		}
 		function center() {
+			invalidate();
 			v.x = v.y = v.zoom = 0;
 		}
+		// Reset both target and interpolated offsets on every destination change.
+		const unsubscribe = useTrip.subscribe((next, previous) => {
+			if (next.room === previous.room) return;
+			reset();
+			center();
+			v.yaw = v.pitch = v.z = 0;
+		});
 		window.addEventListener("recenter", center);
 		el.style.touchAction = "none";
 		el.addEventListener("pointerdown", down);
@@ -95,6 +147,7 @@ export function usePilot(
 		el.addEventListener("wheel", wheel, { passive: false });
 		return () => {
 			reset();
+			unsubscribe();
 			window.removeEventListener("recenter", center);
 			el.removeEventListener("pointerdown", down);
 			el.removeEventListener("pointermove", move);
@@ -103,8 +156,7 @@ export function usePilot(
 			el.removeEventListener("pointercancel", reset);
 			el.removeEventListener("wheel", wheel);
 		};
-	}, [el, mode, change]);
-	const ray = useRef(new T.Raycaster());
+	}, [el, mode, change, invalidate, camera, identify]);
 	useFrame(({ camera, pointer }, dt) => {
 		if (!(camera instanceof T.PerspectiveCamera)) return;
 		const { room, intro } = useTrip.getState(),
@@ -132,27 +184,26 @@ export function usePilot(
 			camera.quaternion.premultiply(
 				new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), v.yaw),
 			);
-		} else camera.rotateY(v.yaw);
-		camera.rotateX(v.pitch);
-		camera.fov *= 1 - v.z * 0.34;
+			// Rotate the camera position with its aim so the ship stays in frame.
+			const right = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+			camera.position
+				.sub(pivot)
+				.applyAxisAngle(right, v.pitch)
+				.multiplyScalar(1 - v.z * 0.28)
+				.add(pivot);
+			camera.rotateX(v.pitch);
+		} else {
+			camera.rotateY(v.yaw);
+			camera.rotateX(v.pitch);
+
+			camera.fov *= 1 - v.z * 0.34;
+		}
 		camera.updateProjectionMatrix();
 		camera.updateMatrixWorld();
 		const hint = document.getElementById("scan");
 		if (hint && !hint.hidden && !intro) {
 			ray.current.setFromCamera(pointer, camera);
-			const targets: T.Object3D[] = [planets[room + 1].body.children[0]];
-			if (dock) targets.push(dock);
-			if (ship.visible)
-				targets.push(...ship.children.filter((o) => o instanceof T.Mesh));
-			const hit = ray.current.intersectObjects(targets, false)[0]?.object;
-			const name =
-				hit === dock && dock
-					? "Station"
-					: hit?.parent === ship
-						? "Ship"
-						: hit
-							? "Planet"
-							: "Space";
+			const name = identify(room);
 			if (v.hover !== name) {
 				v.hover = name;
 				hint.textContent = {
@@ -161,7 +212,7 @@ export function usePilot(
 					Planet: "Zoom · Drag to orbit",
 					Space: "Drag to look around",
 				}[name];
-				el.style.cursor = hit ? "pointer" : "grab";
+				el.style.cursor = name !== "Space" ? "pointer" : "grab";
 			}
 		}
 		const active = hint && !hint.hidden && !intro ? v.hover : "";

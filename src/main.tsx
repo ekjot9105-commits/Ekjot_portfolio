@@ -1,4 +1,4 @@
-import { Log, Inquiry, Ambience } from "./Station";
+import { EmailContact, Log, Inquiry, Ambience } from "./Station";
 import {
 	Component,
 	lazy,
@@ -17,6 +17,7 @@ import {
 	skills,
 	github,
 	linkedin,
+	email,
 } from "./content";
 import "./style.css";
 import { Archive } from "./Archive";
@@ -77,12 +78,18 @@ function Chapter({ room, project }: { room: number; project: number }) {
 						))}
 					</div>
 					<h2>{p.title}</h2>
-					<Archive project={project} />
 					<p>{p.summary}</p>
-					<div className="meta">{p.tools}</div>
+					<Archive project={project} />
+					<div className="stack">{p.tools}</div>
 					<details>
 						<summary>How it works</summary>
+						<h3>Problem</h3>
+						<p>{p.problem}</p>
+						<h3>Implementation</h3>
 						<p>{p.detail}</p>
+						<h3>Outcome</h3>
+						<p>{p.result}</p>
+						<h3>Limitations</h3>
 						<p>{p.limit}</p>
 					</details>
 					<a className="source" href={github + "/" + p.repo}>
@@ -162,24 +169,100 @@ function Chapter({ room, project }: { room: number; project: number }) {
 			return (
 				<>
 					<h2>Let’s build something together.</h2>
-					<p>
-						I’m open to freelance web projects and machine learning internships.
-						Tell me what you’re building and who it’s for.
-					</p>
+					<EmailContact />
 					<Inquiry />
 				</>
 			);
 	}
 }
+const resume = "./Ekjot-Singh.pdf?v=0310e92a";
+function Overview() {
+	return (
+		<main className="overview">
+			<article>
+				<div className="quicklinks">
+					<a href="#origin">&larr; BEYOND</a>
+					<button type="button" onClick={() => window.print()}>
+						Print
+					</button>
+					<a href={resume} target="_blank" rel="noreferrer">
+						R&eacute;sum&eacute; &#8599;
+					</a>
+				</div>
+				<h1>
+					Ekjot Singh<span>.</span>
+				</h1>
+				<p>
+					Computer science student seeking a machine learning internship.
+					Available for freelance web projects.
+				</p>
+				<div className="quicklinks">
+					<a href={"mailto:" + email}>{email}</a>
+					<a href={github}>GitHub &#8599;</a>
+					<a href={linkedin}>LinkedIn &#8599;</a>
+				</div>
+				<h2>Experience</h2>
+				<strong>
+					Open Source Contribution Intern &middot; Vicharanashala Lab, IIT Ropar
+				</strong>
+				<p>
+					Four merged contributions to a literacy and numeracy assessment
+					platform.
+				</p>
+				<div className="quicklinks">
+					{pulls.map(([id, name]) => (
+						<a
+							key={id}
+							href={"https://github.com/vicharanashala/fln/pull/" + id}
+						>
+							#{id} {name} &#8599;
+						</a>
+					))}
+				</div>
+				<h2>Selected projects</h2>
+				{projects.map((p) => (
+					<section key={p.slug}>
+						<strong>
+							{p.name} &middot; {p.title}
+						</strong>
+						<p>{p.result}</p>
+						<div className="stack">{p.tools}</div>
+						<div className="quicklinks">
+							<a href={"#projects/" + p.slug}>Case study &rarr;</a>
+							<a href={github + "/" + p.repo}>Source &#8599;</a>
+						</div>
+					</section>
+				))}
+				<h2>Education &amp; credentials</h2>
+				<p>
+					B.Tech in Computer Science &amp; Engineering &middot; Jaipur
+					Engineering College and Research Centre &middot; Expected 2029
+					&middot; CGPA 8.43/10
+				</p>
+				<p>
+					Machine Learning Specialization &middot; DeepLearning.AI, Coursera
+				</p>
+			</article>
+		</main>
+	);
+}
+function Portfolio() {
+	const overview = useTrip(() => location.hash === "#overview");
+	return overview ? <Overview /> : <App />;
+}
 function App() {
 	const [mode, change] = useState<"orbit" | "cockpit">("orbit");
 	useEffect(() => {
-		const reset = () => change("orbit");
+		const reset = () => {
+			change("orbit");
+			setExplore(false);
+		};
 		window.addEventListener("hashchange", reset);
 		return () => window.removeEventListener("hashchange", reset);
 	}, []);
 
 	const { room, project, intro } = useTrip();
+	const [explore, setExplore] = useState(false);
 	const [menu, setMenu] = useState(false),
 		[lite, setLite] = useState(false),
 		[ready, setReady] = useState(false),
@@ -193,6 +276,7 @@ function App() {
 		setLite(true);
 	}
 	function fly(i: number) {
+		setExplore(false);
 		setMenu(false);
 		if (still || lite || !ready) location.hash = url(i);
 		else travel(url(i));
@@ -202,6 +286,7 @@ function App() {
 			if (document.querySelector("dialog[open]") || e.defaultPrevented) return;
 			if (e.key === "Escape") {
 				if (mode !== "orbit") change("orbit");
+				else if (explore) setExplore(false);
 				else if (menu) setMenu(false);
 				else if (intro) settle();
 				else location.hash = "#origin";
@@ -236,6 +321,7 @@ function App() {
 							mode={mode}
 							change={change}
 							still={still}
+							exploring={explore}
 							ready={() => setReady(true)}
 							fail={fallback}
 						/>
@@ -266,6 +352,7 @@ function App() {
 					lite ? "lite" : "",
 					still ? "still" : "",
 					intro ? "transit" : "",
+					explore && !intro && !lite ? "exploring" : "",
 				].join(" ")}
 			>
 				{intro && (
@@ -293,6 +380,20 @@ function App() {
 							<span className="mark" />
 							BEYOND
 						</button>
+						{ready && !lite && (
+							<button
+								type="button"
+								className="explore"
+								aria-pressed={explore}
+								onClick={() => {
+									setExplore(!explore);
+									setMenu(false);
+									window.dispatchEvent(new Event("recenter"));
+								}}
+							>
+								{explore ? "Return" : "Explore"}
+							</button>
+						)}
 						<button
 							type="button"
 							className="menu"
@@ -301,7 +402,8 @@ function App() {
 						>
 							{menu ? "Close ×" : "Menu +"}
 						</button>
-						<nav className={menu ? "open" : ""}>
+						<nav aria-label="Portfolio" className={menu ? "open" : ""}>
+							<a href="#overview">Quick overview</a>
 							{chapters.map((name, i) => (
 								<a
 									key={name}
@@ -315,7 +417,7 @@ function App() {
 						</nav>
 						<a
 							className="resume"
-							href="./Ekjot-Singh.pdf"
+							href={resume}
 							target="_blank"
 							rel="noreferrer"
 						>
@@ -324,6 +426,8 @@ function App() {
 					</header>
 					<section
 						className="copy"
+						aria-label={home ? "Introduction" : chapters[room]}
+						hidden={explore && !lite}
 						key={room + ":" + project}
 						aria-live="polite"
 					>
@@ -338,8 +442,9 @@ function App() {
 									Singh<span>.</span>
 								</h1>
 								<p>
-									Web designer &amp; applied AI developer <br />
-									based in Jaipur, India.
+									<strong>Applied AI &amp; web development</strong>
+									<br />I build camera monitoring tools, lecture search and
+									interactive websites.
 								</p>
 								<div className="steps">
 									<button
@@ -362,6 +467,9 @@ function App() {
 								<Chapter room={room} project={project} />
 								{room === 5 ? (
 									<footer>
+										<a href={resume} target="_blank" rel="noreferrer">
+											R&eacute;sum&eacute; &#8599;
+										</a>
 										<a href={github}>GitHub ↗</a>
 										<a href={linkedin}>LinkedIn ↗</a>
 										<a href="#origin">Return to Earth</a>
@@ -419,7 +527,7 @@ function App() {
 									title="Reset camera"
 									onClick={() => window.dispatchEvent(new Event("recenter"))}
 								>
-									&#8634;
+									&#8634; <span>Reset</span>
 								</button>
 							)}
 							<Log room={room} fly={fly} />
@@ -438,6 +546,7 @@ function App() {
 								type="button"
 								onClick={() => {
 									setReady(false);
+									setExplore(false);
 									setLite(!lite);
 								}}
 							>
@@ -451,4 +560,4 @@ function App() {
 	);
 }
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<App />);
+if (root) createRoot(root).render(<Portfolio />);
