@@ -249,6 +249,7 @@ function build(maps: T.Texture[]) {
 	belt.rotation.z = 0.38;
 	root.add(belt);
 	const { sky, noise } = galaxy(rand);
+	for (const p of planets) p.uniforms.tile.value = noise;
 	stars.add(sky);
 	// A denser belt follows the same inclined plane as the galactic dust.
 	const cluster = field(21000, 0.94, false);
@@ -467,6 +468,13 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 			}
 			body.visible = Math.abs(s.x - j * gap) < 65;
 			uniforms.t.value = t;
+			if (j === 5) {
+				const debris = body.getObjectByName("ring ice");
+				if (debris) {
+					debris.rotation.z = t * 0.012;
+					debris.visible = Math.abs(s.x - j * gap) < 22;
+				}
+			}
 			const a = t * 0.093 + j * 1.7 - 0.44;
 			const sunAxis = new T.Vector3(-0.78, 0.53, -0.43).normalize();
 			const orbitalAxis = new T.Vector3(0.49, 0, -0.88).normalize();
