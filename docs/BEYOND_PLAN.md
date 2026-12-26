@@ -81,8 +81,26 @@ With motion disabled, the canvas redraws on demand. A Chrome software-rendering 
 
 ## 8A. Navigation and readability
 
-The first interaction pass adds a clear Explore view, larger mobile controls, tap picking, ship-centered camera movement and corrected overview text. Mobile destinations are available through Map. The next phase is 8B, layered space environments. Defer planet surface changes for a separate pass.
+The first interaction pass adds a clear Explore view, larger mobile controls, tap picking, ship-centered camera movement and corrected overview text. Mobile destinations are available through Map.  Defer planet surface changes for a separate pass.
 
-## Final planet clarity review
+## 8B. Layered space environments
+
+The sky now interpolates between seven orbital regions along the flight path. A foreground dust veil absorbs background starlight, with separate star clusters and procedural spiral galaxies behind it. The Atlas route reveals an amber-rimmed silhouette. This is a stylized shader effect. Reduced motion freezes time-driven changes while preserving pointer and route navigation. Planet surfaces remain unchanged.
+
+## 8C. Voyager sky refinement
+
+A blue dust filament and a pair of distant stars fade in after Atlas. Contact and Explore were checked at desktop and phone widths. This pass leaves all planet surfaces and the first six skies unchanged.
+
+## Phase 8D - Guided flights and Explore
+
+Explore stays active between planets, including map jumps and browser history. Return restores the current chapter. Escape skips an active flight first and exits Explore when idle.
+
+Each guided approach has a camera path that settles back into orbit. Origin returns high, Genesis rises from below, Kepler tracks beside the ship, Helios frames a silhouette, Titan dives through ice, Atlas banks across the rings and Voyager coasts into darkness. Long jumps hide intermediate planets. Manual movement bypasses the shot offsets.
+
+## Planet clarity review
+
+[Compare the seven worlds in Chrome](beyond/surface-review.jpg). Both columns use the same camera crop and a controlled 125-second surface clock. The updated shaders were also inspected at 498 seconds. A shared 64 cubed volume replaces the flat projection for terrain and storms. Kepler loses its ring to expose the lava. Origin keeps its original day, night and cloud images. The sky and planet work remain local.
+
+### Original review criteria
 
 The first surface pass reduced perceived clarity on several worlds. Compare each destination against the published baseline at matching camera positions on desktop and mobile. Restore the earlier shading wherever the newer treatment loses detail. Check silhouettes, texture contrast, motion shimmer and ring visibility with stations present. Keep only improvements that read clearly at normal viewing distance. Follow with a final release check.

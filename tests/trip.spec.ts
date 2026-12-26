@@ -238,3 +238,29 @@ test("mobile exploration and overview text", async ({ browser }) => {
 	await expect(page.locator(".overview")).not.toContainText("?");
 	await page.close();
 });
+test("Explore survives flights, skip, map and history until Return", async ({
+	page,
+}) => {
+	await page.goto("/");
+	const button = (name: string) =>
+		page.getByRole("button", { name, exact: true });
+	await button("Explore").click();
+	await button("Fly to Genesis").click();
+	await expect(page.locator(".flight")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(button("Return")).toBeVisible();
+	await expect(page.locator(".copy")).toBeHidden();
+	await button("EKO flight log").click();
+	await button("Set course for Atlas").click();
+	await expect(button("Return")).toBeVisible({ timeout: 12000 });
+	await expect(page.locator(".copy")).toBeHidden();
+	await page.locator('header a[href="#contact"]').click();
+	await expect(page).toHaveURL(/#contact$/);
+	await page.goBack();
+	await expect(page).toHaveURL(/#certifications$/);
+	await expect(button("Return")).toBeVisible();
+	await button("Return").click();
+	await expect(
+		page.getByRole("heading", { name: "Certifications" }),
+	).toBeVisible();
+});

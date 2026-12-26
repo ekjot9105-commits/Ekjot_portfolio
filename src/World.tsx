@@ -1,10 +1,11 @@
+import { flightShot, onRoute } from "./flight";
 import { galaxy } from "./galaxy";
 import { sound } from "./telemetry";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { craft, facility, freighter, nozzle } from "./hardware";
-import { gap, planet } from "./planets";
+import { gap, planet, surfaceNoise } from "./planets";
 import { useTrip, settle } from "./navigation";
 import { usePilot, type Controls } from "./pilot";
 type Props = Controls & {
@@ -17,13 +18,14 @@ function build(maps: T.Texture[]) {
 	// Longitude advances beyond one revolution. Repeat U without wrapping the poles.
 	for (const map of maps) {
 		map.wrapS = T.RepeatWrapping;
-		map.anisotropy = 4;
+		map.anisotropy = 8;
 		map.needsUpdate = true;
 	}
 	const root = new T.Group(),
 		ship = craft();
+	const volume = surfaceNoise();
 	const planets = maps.length
-		? Array.from({ length: 7 }, (_, i) => planet(i, maps))
+		? Array.from({ length: 7 }, (_, i) => planet(i, maps, volume))
 		: [];
 	const docks = Array.from({ length: 6 }, (_, i) => facility(i + 1));
 	for (const p of planets) root.add(p.body);
@@ -262,9 +264,37 @@ function build(maps: T.Texture[]) {
 	belt.position.set(4 * gap + 10, -6, -10);
 	belt.rotation.z = 0.38;
 	root.add(belt);
-	const { sky, noise } = galaxy(rand);
-	for (const p of planets) p.uniforms.tile.value = noise;
-	stars.add(sky);
+	// Fragments sit beside the travel corridor, leaving the centre clear.
+	const debris = new T.InstancedMesh(
+		new T.IcosahedronGeometry(1, 0),
+		new T.MeshStandardMaterial({
+			roughness: 0.64,
+			metalness: 0.12,
+			transparent: true,
+			depthWrite: false,
+		}),
+		180,
+	);
+	for (let k = 0; k < debris.count; k++) {
+		const a = k * 2.4,
+			radius = 4.8 + (k % 11) * 0.66;
+		o.position.set(
+			((k * 17) % 43) - 21,
+			Math.cos(a) * radius,
+			Math.sin(a) * radius,
+		);
+		o.rotation.set(a, k * 0.71, k * 0.13);
+		const scale = 0.03 + 0.28 * Math.sin(k * 1.25) ** 8;
+		o.scale.set(scale, scale * 0.63, scale * 1.6);
+		o.updateMatrix();
+		debris.setMatrixAt(k, o.matrix);
+	}
+	root.add(debris);
+	const { sky, noise, veil, islands, eclipse, update } = galaxy(rand);
+
+	stars.add(sky, islands, eclipse);
+	root.add(veil);
+	stars.renderOrder = -5;
 	// A denser belt follows the same inclined plane as the galactic dust.
 	const cluster = field(21000, 0.94, false);
 	const points = cluster.geometry.getAttribute("position");
@@ -276,7 +306,7 @@ function build(maps: T.Texture[]) {
 		const scale = 152 / Math.hypot(1, y);
 		points.setXYZ(i, x * scale, y * scale, z * scale);
 	}
-	cluster.material.opacity = 0.44;
+	cluster.renderOrder = -5;
 	stars.add(cluster);
 	const haze = lamp(root, 0, 0, -25, 23, 0x518bea);
 	haze.material.opacity = 0.16;
@@ -291,6 +321,14 @@ function build(maps: T.Texture[]) {
 		),
 	);
 	return {
+		sky,
+		veil,
+		islands,
+		eclipse,
+		debris,
+		volume,
+		cluster,
+		update,
 		bells,
 		bounce,
 		sun,
@@ -360,6 +398,7 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			});
 			scene.glow.dispose();
 			scene.noise.dispose();
+			scene.volume.dispose();
 		},
 		[scene],
 	);
@@ -403,7 +442,12 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		const heading =
 			T.MathUtils.smootherstep(s.u, 0, 0.43) *
 			(1 - T.MathUtils.smootherstep(s.u, 0.55, 1));
-		const yaw = dir * heading * (s.guide ? 1.08 : 0.29);
+		const shot = flightShot(id, s.u, s.guide);
+		const jumping = Math.abs(id - s.from / gap) > 1.1 && s.u < 1;
+		const nose = dir * heading * (s.guide ? 1.08 : 0.29);
+		const yaw = nose + dir * shot.side;
+		const coast = jumping ? arc * arc : 0;
+		const blackout = coast || (id === 6 && s.guide ? arc ** 3 * 0.72 : 0);
 		sound.power = still ? 0.06 : 0.06 + 0.88 * arc;
 		// Approach from above the rings, below the sun, or along the debris belt.
 		const arrival = s.guide
@@ -425,7 +469,7 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			0.066 * Math.sin(t * 0.69);
 		const shipZ =
 			5.5 + arc * 4 + dir * bank * 1.6 - arrival * [1, 3, 6, 2, 9, 5, 4][id];
-		const range = 7.5 + arc * 2;
+		const range = 7.5 + arc * 2 + shot.range;
 		const drift = still ? 0 : Math.sin(t * 0.29);
 		camera.position.set(
 			base +
@@ -434,17 +478,17 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 				s.dx * 0.052 +
 				drift * 0.065,
 			(phone ? -3 + 2.5 * s.focus : 0) * (1 - turn) +
-				turn * (shipY + 1.85) +
+				turn * (shipY + 1.85 + shot.height) +
 				s.dy * 0.036,
 			shipZ + range * Math.cos(yaw),
 		);
 		camera.lookAt(
-			base + turn * (shipX - base + dir * (s.guide ? 5 : 0.8)),
+			base + turn * (shipX - base + (s.guide ? 5 * Math.sin(yaw) : dir * 0.8)),
 			(phone ? -3 + 2.5 * s.focus : 0) * (1 - turn) + turn * (shipY - 0.08),
 			-5 + turn * (shipZ + 5 - 5 * Math.cos(yaw)),
 		);
-		camera.rotateZ(-dir * bank * 0.117 + sweep * 0.055);
-		camera.fov = 44 + arc * (s.guide ? 12 : 4);
+		camera.rotateZ(-dir * bank * 0.117 + sweep * 0.055 + dir * shot.roll);
+		camera.fov = 44 + arc * (s.guide ? 5 : 4) + shot.lens + coast * 9;
 		camera.updateProjectionMatrix();
 		const { stars, ship, dust, planets, docks, jets, belt } = scene;
 		scene.hover.value.set(still ? 3 : s.dx, still ? 3 : s.dy, camera.aspect);
@@ -466,13 +510,45 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 				tail.material.opacity = 0.74 * Math.sin(Math.PI * age);
 		});
 		scene.trails.visible = arc > 0.02;
-		scene.trails.material.opacity = 0.36 * arc * arc;
-		stars.position.set(s.x * 0.91 + s.dx * 0.42, s.dy * 0.25, 0);
+		scene.trails.material.opacity = 0.36 * arc * arc + coast * 0.47;
+		const fragments = scene.debris;
+		fragments.visible = s.guide && arc > 0.01 && [2, 4, 5].includes(id);
+		if (fragments.visible) {
+			fragments.position.set((s.from + id * gap) * 0.5, 3, 9);
+			fragments.material.color.setHex(
+				id === 2 ? 0x966755 : id === 4 ? 0x8bcbed : 0xddd0ff,
+			);
+			fragments.scale.set(1, 1, 1);
+			fragments.material.opacity = arc * arc;
+		}
+		// Lock the far field to the flight path. The near dust and orbit stay in world space.
+		const region = scene.update(s.x / gap, t, s.dx, s.dy, phone);
+		stars.position.set(s.x + s.dx * 0.12, s.dy * 0.08, 0);
+		const shade = 1 - 0.89 * blackout;
+		stars.material.opacity = region.stars * shade;
+		scene.sky.material.uniforms.exposure.value = shade;
+		scene.islands.material.opacity *= shade;
+		scene.eclipse.material.uniforms.visibility.value *= shade;
+		scene.relay.visible = blackout < 0.1;
+
+		scene.cluster.material.opacity = region.stars * 0.57 * shade;
+		const plane = new T.Vector3(-region.tilt, 1, region.height).normalize();
+		scene.cluster.quaternion.setFromUnitVectors(
+			new T.Vector3(-0.41, 1, 0.09).normalize(),
+			plane,
+		);
+		scene.sun.material.opacity = region.sun * shade;
+		const core = scene.sun.children[0];
+		if (core instanceof T.Sprite) core.material.opacity = region.sun * shade;
+
 		scene.haze.position.set(base + s.dx * 19, s.dy * 13, -23);
-		scene.haze.material.opacity = still ? 0 : 0.14 + 0.055 * Math.sin(t * 1.24);
+		scene.haze.material.opacity = still
+			? 0
+			: region.stars * (0.083 + 0.014 * Math.sin(t * 0.64));
 		scene.glints.forEach((star, i) => {
 			star.material.opacity =
-				0.53 + 0.4 * Math.sin(t * (0.75 + (i % 4) * 0.32) + i * 11);
+				region.stars *
+				(0.62 + 0.25 * Math.sin(t * (0.75 + (i % 4) * 0.32) + i * 11));
 		});
 
 		dust.material.opacity = 0.48 + 0.48 * arc;
@@ -482,13 +558,16 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			0.54 * Math.cos(t * 0.28) - s.dy * 0.41,
 			0,
 		);
+		belt.visible = !jumping || onRoute(4, s.from / gap, id);
 		belt.rotation.y = t * 0.018;
 		planets.forEach(({ body, uniforms, satellite, r }, j) => {
 			if (j === 5) {
 				body.position.y = phone ? 3.6 : -1;
 				body.position.z = phone ? -26 : -18;
 			}
-			body.visible = Math.abs(s.x - j * gap) < 65;
+			body.visible =
+				Math.abs(s.x - j * gap) < 65 &&
+				(!jumping || onRoute(j, s.from / gap, id));
 			uniforms.t.value = t;
 			if (j === 5) {
 				const debris = body.getObjectByName("ring ice");
@@ -508,7 +587,9 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			satellite.rotation.y = t * 0.1;
 		});
 		docks.forEach((d, j) => {
-			d.visible = Math.abs(s.x - gap * (j + 1)) < 52;
+			d.visible =
+				Math.abs(s.x - gap * (j + 1)) < 52 &&
+				(!jumping || onRoute(j + 1, s.from / gap, id));
 			d.position.set(
 				(j + 1) * gap + (phone ? 5.15 : w * (j === 4 ? 1.93 : 2.8)),
 				phone ? 0.61 : [2.35, 2.12, -0.48, 2.4, 2.65, 2.3][j],
@@ -529,7 +610,7 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		ship.rotation.order = "YXZ";
 		ship.rotation.set(
 			0.36 - turn * 0.32 + 0.048 * Math.sin(t * 0.55),
-			-0.83 * (1 - turn) - yaw * 1.27 + s.dx * 0.032,
+			-0.83 * (1 - turn) - nose * 1.27 + s.dx * 0.032,
 			0.24 * (1 - turn) -
 				dir * bank * (s.guide ? 0.65 : 0.26) -
 				turn * s.dx * 0.14 +
@@ -566,15 +647,20 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 					),
 				);
 		}
+		const solar = id === 3 && s.guide ? arrival : 0;
 		const flare = still
 			? 0
 			: Math.pow(Math.max(0, Math.cos(t * 0.151 - 2.4)), 48);
-		sun.scale.setScalar(24 + flare * 14);
+		sun.scale.setScalar(24 + flare * 14 + solar * 24);
 		key.target.position.copy(ship.position);
 		key.position.copy(sun.position);
-		key.intensity = (0.52 + exposure * 4.1) * (1 + flare * 0.27);
+		key.intensity =
+			(1 + solar * 1.4) *
+			(1 - 0.68 * blackout) *
+			(0.52 + exposure * 4.1) *
+			(1 + flare * 0.27);
 		const pass = (t + 16) % 47;
-		visitor.visible = !still && pass < 12;
+		visitor.visible = blackout < 0.1 && !still && pass < 12;
 		visitor.position.set(base - 24 + pass * 4, 6 - pass * 0.53, -15);
 		visitor.rotation.set(0.21, -1.53, 0.44);
 		const age = (t + 51) % 61;
@@ -592,7 +678,10 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 					0.025 + Math.max(0, (i ? 1 : -1) * bank * dir) * 1.25,
 				),
 		);
-		const thrust = 0.12 + arc * (1.33 - 0.84 * u);
+		const thrust =
+			0.12 +
+			arc * (1.33 - 0.84 * u) +
+			0.34 * Math.sin(Math.PI * T.MathUtils.clamp(s.u / 0.36, 0, 1)) ** 2;
 		scene.bounce.color.copy(planets[Math.round(s.x / gap)].uniforms.hue.value);
 		scene.bounce.intensity = 1.6 + 0.7 * (1 - exposure);
 		scene.plumes.forEach((p, i) => {

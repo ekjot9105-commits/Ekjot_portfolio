@@ -255,7 +255,6 @@ function App() {
 	useEffect(() => {
 		const reset = () => {
 			change("orbit");
-			setExplore(false);
 		};
 		window.addEventListener("hashchange", reset);
 		return () => window.removeEventListener("hashchange", reset);
@@ -276,7 +275,6 @@ function App() {
 		setLite(true);
 	}
 	function fly(i: number) {
-		setExplore(false);
 		setMenu(false);
 		if (still || lite || !ready) location.hash = url(i);
 		else travel(url(i));
@@ -286,13 +284,18 @@ function App() {
 			if (document.querySelector("dialog[open]") || e.defaultPrevented) return;
 			if (e.key === "Escape") {
 				if (mode !== "orbit") change("orbit");
-				else if (explore) setExplore(false);
-				else if (menu) setMenu(false);
 				else if (intro) settle();
+				else if (menu) setMenu(false);
+				else if (explore) setExplore(false);
 				else location.hash = "#origin";
 			}
 			if (mode !== "orbit") return;
-			if (e.target !== document.body || menu || e.repeat) return;
+			if (menu || e.repeat) return;
+			if (
+				e.target !== document.body &&
+				!(explore && (e.key === "ArrowRight" || e.key === "ArrowLeft"))
+			)
+				return;
 			if (intro) {
 				if (e.key === "Enter") settle();
 				return;
@@ -384,6 +387,7 @@ function App() {
 							<button
 								type="button"
 								className="explore"
+								aria-label={explore ? "Return" : "Explore"}
 								aria-pressed={explore}
 								onClick={() => {
 									setExplore(!explore);
