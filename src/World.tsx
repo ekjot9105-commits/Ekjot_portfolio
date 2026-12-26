@@ -3,7 +3,7 @@ import { sound } from "./telemetry";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as T from "three";
-import { craft, facility } from "./hardware";
+import { craft, facility, freighter, nozzle } from "./hardware";
 import { gap, planet } from "./planets";
 import { useTrip, settle } from "./navigation";
 import { usePilot, type Controls } from "./pilot";
@@ -91,6 +91,15 @@ function build(maps: T.Texture[]) {
 		parent.add(sprite);
 		return sprite;
 	}
+	const bells = [-1, 1].map((side) => {
+		const bell = nozzle();
+		bell.position.set(side * 0.8, 0, 1.943);
+		ship.add(bell);
+		return bell;
+	});
+	const bounce = new T.PointLight(0x85bbff, 1, 5, 2);
+	ship.add(bounce);
+	bounce.position.set(0, -1.8, -0.5);
 	const jets = [-1, 1].map((side) =>
 		lamp(ship, side * 0.8, 0, 2.1, 2.1, 0x5ecaff),
 	);
@@ -125,10 +134,10 @@ function build(maps: T.Texture[]) {
 	const attitude = [-1, 1].map((side) =>
 		lamp(ship, side * 1.14, 0, 1.29, 0.3, 0x99eaff),
 	);
-	const visitor = craft();
+	const visitor = freighter();
 	visitor.scale.setScalar(0.24);
 	root.add(visitor);
-	for (const side of [-1, 1]) lamp(visitor, 0.8 * side, 0, 2.09, 2.6, 0x86cfff);
+	for (const side of [-1, 1]) lamp(visitor, 0.8 * side, 0, 2.48, 2.6, 0x86cfff);
 	const comet = lamp(root, 0, 0, -65, 2.5, 0xbbecff);
 	for (let k = 1; k <= 32; k++) {
 		const tail = lamp(
@@ -277,6 +286,8 @@ function build(maps: T.Texture[]) {
 		),
 	);
 	return {
+		bells,
+		bounce,
 		sun,
 		key,
 		visitor,
@@ -489,7 +500,7 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 			d.visible = Math.abs(s.x - gap * (j + 1)) < 52;
 			d.position.set(
 				(j + 1) * gap + (phone ? 5.15 : w * (j === 4 ? 1.93 : 2.8)),
-				phone ? 0.61 : [2.35, 2.12, -1.84, 2.4, 2.65, 2.3][j],
+				phone ? 0.61 : [2.35, 2.12, -0.48, 2.4, 2.65, 2.3][j],
 				-0.4,
 			);
 			d.rotation.z = 0.28 + j * 0.68 + t * 0.051;
@@ -567,11 +578,21 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 		scene.attitude.forEach(
 			(light, i) =>
 				void light.scale.setScalar(
-					0.025 + Math.max(0, (i ? 1 : -1) * bank) * 1.25,
+					0.025 + Math.max(0, (i ? 1 : -1) * bank * dir) * 1.25,
 				),
 		);
 		const thrust = 0.12 + arc * (1.33 - 0.84 * u);
-		scene.plumes.forEach((p) => {
+		scene.bounce.color.copy(planets[Math.round(s.x / gap)].uniforms.hue.value);
+		scene.bounce.intensity = 1.6 + 0.7 * (1 - exposure);
+		scene.plumes.forEach((p, i) => {
+			const bell = scene.bells[i];
+			bell.rotation.set(0.095 * bank * (i ? 1 : -1), -0.14 * dir * bank, 0);
+			p.rotation.copy(bell.rotation);
+			bell.material.emissive.setRGB(
+				0.018 * thrust,
+				0.085 * thrust,
+				0.14 * thrust,
+			);
 			p.scale.z = thrust * (2.4 + 0.09 * Math.sin(t * 34));
 		});
 		for (const j of jets)
