@@ -253,12 +253,16 @@ function Portfolio() {
 function App() {
 	const [mode, change] = useState<"orbit" | "cockpit">("orbit");
 	useEffect(() => {
-		const reset = () => change("orbit");
+		const reset = () => {
+			change("orbit");
+			setExplore(false);
+		};
 		window.addEventListener("hashchange", reset);
 		return () => window.removeEventListener("hashchange", reset);
 	}, []);
 
 	const { room, project, intro } = useTrip();
+	const [explore, setExplore] = useState(false);
 	const [menu, setMenu] = useState(false),
 		[lite, setLite] = useState(false),
 		[ready, setReady] = useState(false),
@@ -272,6 +276,7 @@ function App() {
 		setLite(true);
 	}
 	function fly(i: number) {
+		setExplore(false);
 		setMenu(false);
 		if (still || lite || !ready) location.hash = url(i);
 		else travel(url(i));
@@ -281,6 +286,7 @@ function App() {
 			if (document.querySelector("dialog[open]") || e.defaultPrevented) return;
 			if (e.key === "Escape") {
 				if (mode !== "orbit") change("orbit");
+				else if (explore) setExplore(false);
 				else if (menu) setMenu(false);
 				else if (intro) settle();
 				else location.hash = "#origin";
@@ -315,6 +321,7 @@ function App() {
 							mode={mode}
 							change={change}
 							still={still}
+							exploring={explore}
 							ready={() => setReady(true)}
 							fail={fallback}
 						/>
@@ -345,6 +352,7 @@ function App() {
 					lite ? "lite" : "",
 					still ? "still" : "",
 					intro ? "transit" : "",
+					explore && !intro && !lite ? "exploring" : "",
 				].join(" ")}
 			>
 				{intro && (
@@ -372,6 +380,20 @@ function App() {
 							<span className="mark" />
 							BEYOND
 						</button>
+						{ready && !lite && (
+							<button
+								type="button"
+								className="explore"
+								aria-pressed={explore}
+								onClick={() => {
+									setExplore(!explore);
+									setMenu(false);
+									window.dispatchEvent(new Event("recenter"));
+								}}
+							>
+								{explore ? "Return" : "Explore"}
+							</button>
+						)}
 						<button
 							type="button"
 							className="menu"
@@ -404,6 +426,8 @@ function App() {
 					</header>
 					<section
 						className="copy"
+						aria-label={home ? "Introduction" : chapters[room]}
+						hidden={explore && !lite}
 						key={room + ":" + project}
 						aria-live="polite"
 					>
@@ -503,7 +527,7 @@ function App() {
 									title="Reset camera"
 									onClick={() => window.dispatchEvent(new Event("recenter"))}
 								>
-									&#8634;
+									&#8634; <span>Reset</span>
 								</button>
 							)}
 							<Log room={room} fly={fly} />
@@ -522,6 +546,7 @@ function App() {
 								type="button"
 								onClick={() => {
 									setReady(false);
+									setExplore(false);
 									setLite(!lite);
 								}}
 							>

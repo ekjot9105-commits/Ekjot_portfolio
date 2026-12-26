@@ -799,3 +799,145 @@ h1 {
 		margin-bottom: 14px;
 	}
 }
+.explore {
+	color: #c8eaff;
+	font: 12px var(--mono);
+	border: 1px solid #90cdf34d;
+	border-radius: 4px;
+	padding: 11px;
+	background: linear-gradient(125deg, #223e56aa, #07152488);
+}
+.explore::before {
+	content: "\2316";
+	color: var(--gold);
+	margin-right: 7px;
+}
+.explore:hover,
+.explore[aria-pressed="true"] {
+	border-color: var(--gold);
+	color: var(--gold);
+}
+main.exploring {
+	background: linear-gradient(
+		#020811af,
+		transparent 15%,
+		transparent 80%,
+		#020811cc
+	);
+}
+.exploring .dock {
+	grid-row: 3;
+}
+.exploring .locator {
+	display: none;
+}
+main:not(.lite, .exploring, .transit)::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, #020713b0, transparent 64%);
+	pointer-events: none;
+}
+.dashboard > .copy {
+	position: relative;
+}
+.controls > button {
+	min-height: 44px;
+	min-width: 44px;
+}
+.controls > button span {
+	display: none;
+}
+@media (min-width: 1051px) and (max-width: 1260px) {
+	header {
+		gap: 10px;
+		font-size: 13px;
+	}
+	header nav {
+		gap: 11px;
+	}
+	.controls {
+		gap: 7px;
+		font-size: 10px;
+	}
+}
+@media (max-width: 1050px) {
+	.explore {
+		margin-left: auto;
+	}
+	header .menu {
+		margin-left: 0;
+	}
+}
+@media (max-width: 760px), (max-aspect-ratio: 9 / 10) {
+	main:not(.lite, .exploring, .transit)::before {
+		background: linear-gradient(transparent 32%, #03061170 53%, #030611 90%);
+	}
+	main:not(.overview) {
+		grid-template-rows: 60px minmax(0, 1fr) 98px;
+	}
+	.dock .orbits {
+		display: none;
+	}
+	.dock .controls {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0;
+		background: #070e1bef;
+		border: 1px solid #82b9ed35;
+		border-radius: 8px;
+		overflow: visible;
+	}
+	.dock .controls > button {
+		font: 11px var(--mono);
+		padding: 0 2px;
+		color: #c7d6e4;
+		white-space: normal;
+		line-height: 1.12;
+	}
+	.dock .controls > button:nth-of-type(-n + 3) {
+		box-shadow: inset 0 -1px #82b9ed35;
+	}
+	.dock .controls > button:nth-of-type(3n + 2) {
+		border-inline: 1px solid #82b9ed35;
+	}
+	.dock .controls > button:is(.log, [aria-pressed="true"]) {
+		color: var(--gold);
+	}
+	.controls > button span {
+		display: inline;
+	}
+	.lite .dock .controls {
+		display: flex;
+		justify-content: space-around;
+	}
+	header {
+		gap: 9px;
+	}
+	.explore {
+		padding: 8px;
+		font-size: 11px;
+		min-height: 38px;
+	}
+	.explore::before {
+		display: none;
+	}
+	.inside .copy {
+		max-height: min(55dvh, 100%);
+		padding-bottom: 18px;
+	}
+	.copy {
+		overscroll-behavior: contain;
+	}
+}
+@media (max-width: 380px) {
+	header .brand .mark {
+		display: none;
+	}
+	header .brand {
+		font-size: 13px;
+	}
+	header {
+		gap: 6px;
+	}
+}

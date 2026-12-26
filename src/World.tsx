@@ -7,7 +7,12 @@ import { craft, facility, freighter, nozzle } from "./hardware";
 import { gap, planet } from "./planets";
 import { useTrip, settle } from "./navigation";
 import { usePilot, type Controls } from "./pilot";
-type Props = Controls & { still: boolean; ready: () => void; fail: () => void };
+type Props = Controls & {
+	exploring: boolean;
+	still: boolean;
+	ready: () => void;
+	fail: () => void;
+};
 function build(maps: T.Texture[]) {
 	// Longitude advances beyond one revolution. Repeat U without wrapping the poles.
 	for (const map of maps) {
@@ -314,7 +319,7 @@ function build(maps: T.Texture[]) {
 		glow,
 	};
 }
-function Orbit({ still, ready, fail, mode, change }: Props) {
+function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 	const maps = useLoader(T.TextureLoader, [
 		"./earth_day_4096.jpg",
 		"./earth_night_4096.jpg",
@@ -325,6 +330,7 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 	const gl = useThree((s) => s.gl);
 	const state = useRef({
 		id: -1,
+		focus: 0,
 		from: 0,
 		x: 0,
 		u: 1,
@@ -384,6 +390,9 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 			w = Math.min(camera.aspect, 1.88);
 		s.dx = T.MathUtils.damp(s.dx, still ? 0 : pointer.x, 3, dt);
 		s.dy = T.MathUtils.damp(s.dy, still ? 0 : pointer.y, 3, dt);
+		s.focus = still
+			? Number(exploring)
+			: T.MathUtils.damp(s.focus, Number(exploring), 5, dt);
 		const base = s.x + (phone ? 6.4 : 0);
 		// Lead the turn, follow the burn, then counter-bank on insertion.
 		const turn =
@@ -424,12 +433,14 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 				range * Math.sin(yaw) +
 				s.dx * 0.052 +
 				drift * 0.065,
-			(phone ? -3 : 0) * (1 - turn) + turn * (shipY + 1.85) + s.dy * 0.036,
+			(phone ? -3 + 2.5 * s.focus : 0) * (1 - turn) +
+				turn * (shipY + 1.85) +
+				s.dy * 0.036,
 			shipZ + range * Math.cos(yaw),
 		);
 		camera.lookAt(
 			base + turn * (shipX - base + dir * (s.guide ? 5 : 0.8)),
-			(phone ? -3 : 0) * (1 - turn) + turn * (shipY - 0.08),
+			(phone ? -3 + 2.5 * s.focus : 0) * (1 - turn) + turn * (shipY - 0.08),
 			-5 + turn * (shipZ + 5 - 5 * Math.cos(yaw)),
 		);
 		camera.rotateZ(-dir * bank * 0.117 + sweep * 0.055);
@@ -610,7 +621,11 @@ function Orbit({ still, ready, fail, mode, change }: Props) {
 export default function World(props: Props) {
 	if (!supported) throw Error("WebGL unavailable");
 	return (
-		<Canvas dpr={[1, 1.5]} camera={{ near: 0.08, far: 310 }}>
+		<Canvas
+			frameloop={props.still ? "demand" : "always"}
+			dpr={[1, 1.5]}
+			camera={{ near: 0.08, far: 310 }}
+		>
 			<Orbit {...props} />
 		</Canvas>
 	);
