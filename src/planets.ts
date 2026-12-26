@@ -11,7 +11,25 @@ const colors = [
 	"#309bff",
 ];
 const sizes = [10.4, 6, 8.3, 7, 10, 4.9, 8];
-export function planet(i: number, maps: T.Texture[]) {
+// The same mipmapped scalar volume drives every world. The surface samples
+// its own rotating unit sphere, so detail remains isotropic at the poles.
+export function surfaceNoise() {
+	let seed = 49201;
+	const data = new Uint8Array(64 ** 3);
+	for (let k = 0; k < data.length; k++) {
+		seed = (seed * 16807) % 2147483647;
+		data[k] = seed >>> 23;
+	}
+	const volume = new T.Data3DTexture(data, 64, 64, 64);
+	volume.format = T.RedFormat;
+	volume.wrapS = volume.wrapT = volume.wrapR = T.RepeatWrapping;
+	volume.magFilter = T.LinearFilter;
+	volume.minFilter = T.LinearMipmapLinearFilter;
+	volume.generateMipmaps = true;
+	volume.needsUpdate = true;
+	return volume;
+}
+export function planet(i: number, maps: T.Texture[], volume: T.Data3DTexture) {
 	const r = sizes[i];
 	const body = new T.Group();
 	body.position.set(
@@ -20,7 +38,7 @@ export function planet(i: number, maps: T.Texture[]) {
 		[2, 5, 6].includes(i) ? -18 : -10,
 	);
 	const uniforms = {
-		tile: { value: maps[0] },
+		volume: { value: volume },
 		day: { value: maps[0] },
 		night: { value: maps[1] },
 		cloud: { value: maps[2] },
@@ -31,106 +49,137 @@ export function planet(i: number, maps: T.Texture[]) {
 		hue: { value: new T.Color(colors[i]) },
 	};
 	const vertexShader = `
- varying vec3 N,V; varying vec2 st;
- void main(){vec4 w=modelMatrix*vec4(position,1.);N=mat3(modelMatrix)*normal;V=cameraPosition-w.xyz;st=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
-	const geometry = new T.SphereGeometry(r, 112, 72);
+ varying vec3 N,V,localNormal; varying vec2 st;
+ void main(){vec4 w=modelMatrix*vec4(position,1.);N=mat3(modelMatrix)*normal;V=cameraPosition-w.xyz;st=uv;localNormal=normal;gl_Position=projectionMatrix*viewMatrix*w;}`;
+	const geometry = new T.SphereGeometry(r, 160, 104);
 	const mat = new T.ShaderMaterial({
 		uniforms,
 		vertexShader,
 		fragmentShader: `
- varying vec3 N,V; varying vec2 st;
- uniform sampler2D tile,day,night,cloud,moon;
+ varying vec3 N,V,localNormal; varying vec2 st;
+ uniform highp sampler3D volume;
+ uniform sampler2D day,night,cloud,moon;
  uniform float kind,t;
  uniform vec3 hue,occluder;
- // Sample a periodic longitude domain with explicit gradients at the wrap.
- float field(vec2 uv){
- vec2 dx=dFdx(uv),dy=dFdy(uv);
- return textureGrad(tile,uv,dx-round(dx),dy-round(dy)).r;
+
+ float field(vec3 p){return texture(volume,p).r;}
+ float fbm(vec3 p){
+ return .49*field(p)+.26*field(p.yzx*2.07+.37)+.14*field(p.zxy*4.17+.54)
+       +.075*field(p*8.7+.1)+.035*field(p.yzx*17.8);
  }
- float turbulence(vec2 uv){
- return .51*field(uv)+.27*field(uv*2.)+.14*field(uv*4.)+.08*field(uv*8.);
+ vec3 spin(vec3 p,float angle){
+ float c=cos(angle),s=sin(angle);
+ return vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);
  }
- // Broad features wrap around the poles without a longitude seam.
- float geology(vec2 uv,float scale){
- float a=uv.x*6.283185,b=(uv.y-.5)*3.141593;
- vec3 sphere=vec3(cos(a)*cos(b),sin(b),sin(a)*cos(b));
- return turbulence((sphere.xy+sphere.z*vec2(.55,-.62))*scale+.4);
+ // A spherical cut through randomly offset cavities. Each rim fades
+ // before its cell boundary and the radius varies independently.
+ float crater(vec3 p){
+ vec3 cell=floor(p);
+ vec3 seed=fract(sin(vec3(dot(cell,vec3(19.,37.,53.)),dot(cell,vec3(31.,61.,17.)),dot(cell,vec3(29.,7.,41.))))*7321.);
+ float radius=.16+.19*seed.y;
+ float r=length(fract(p)-.5-(seed-.5)*.23)/radius;
+ return .26*exp(-48.*(r-1.)*(r-1.))-.28*(1.-smoothstep(.55,1.,r));
  }
- float crater(vec2 uv){
- vec2 p=uv*vec2(28.,14.);
- vec2 cell=floor(p);
- float seed=textureLod(tile,(mod(cell,vec2(28.,14.))+.5)/256.,0.).r;
- float radius=length(fract(p)-.5)/(.11+.29*seed);
- return smoothstep(.53,.87,seed)*(.21*exp(-35.*(radius-1.)*(radius-1.))-.22*(1.-smoothstep(.5,1.,radius)));
+ vec3 weather(vec3 p,bool deep){
+ // Wind shear follows latitude. Rotate the sampling point around a
+ // local storm axis rather than stretching the longitude texture.
+ vec3 axis=normalize(deep?vec3(.15,.14,1.):vec3(-.14,.18,-1.));
+ vec3 delta=p-axis;
+ float radius=length(delta*vec3(1.,1.85,1.));
+ float spinAngle=3.6*exp(-6.*radius*radius);
+ vec3 flow=p*cos(spinAngle)+cross(axis,p)*sin(spinAngle)+axis*dot(axis,p)*(1.-cos(spinAngle));
+ float broad=fbm(flow*.079);
+ // Break up the long jet streams with short, cross-wind cloud ridges.
+ float cloudlets=fbm(flow*.65+broad*.04);
+ float detail=field(flow*3.8);
+ float convection=cloudlets-.5+.28*(detail-.5);
+ float y=flow.y+.085*(broad-.5);
+ vec3 stream=spin(flow,.035*sin(y*35.+.05*t));
+ float eddy=fbm(stream*vec3(.19,.77,.19));
+ float wisps=fbm(stream*vec3(.85,2.35,.85));
+ float lat=y+.025*(eddy-.5)+.012*convection;
+ float belts=.5+.17*sin(lat*24.+sin(lat*11.)*2.)+.09*sin(lat*86.)+.055*sin(lat*177.);
+ float bands=mix(belts,.44,deep?.77:.18)+.58*(eddy-.5)+.28*(wisps-.5)+.56*(broad-.5);
+ bands+=convection*(deep?.69:.36);
+ vec3 low=deep?vec3(.002,.014,.091):vec3(.069,.029,.134);
+ vec3 high=deep?vec3(.09,.54,.85):vec3(.89,.69,.96);
+ vec3 gas=mix(low,high,smoothstep(.15,.94,bands));
+ gas+=vec3(.19,.3,.39)*smoothstep(.6,.92,eddy)*smoothstep(.36,.72,wisps);
+ if(deep){
+ // Bright methane clouds curling around the dark eye and polar streams.
+ float shelf=smoothstep(.49,.77,eddy+.61*convection);
+ gas+=vec3(.17,.36,.45)*shelf*smoothstep(.52,.72,cloudlets);
+ gas*=.7+.32*smoothstep(-.4,.38,p.y);
+ }else{
+ gas+=vec3(.12,.065,.036)*smoothstep(.49,.78,broad)*(.53+convection);
  }
- vec3 weather(vec2 uv,bool deep){
- vec2 p=uv;
- vec2 eye=vec2(fract(uv.x-(deep?.26:.74)-.001*t+.5)-.5,p.y-(deep?.56:.59))*vec2(4.,7.);
- float radius=length(eye);
- float spin=3.1*exp(-8.*radius*radius);
- vec2 vortex=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*eye-eye;
- vec2 flow=p+vortex/vec2(4.,7.);
- flow.x+=sin(flow.y*38.)*.002*tanh(t*.08);
- float eddy=turbulence(flow*vec2(1.,.21));
- float y=flow.y+.023*(eddy-.5);
- float bands=.5+.16*sin(y*71.+sin(y*19.)*2.)+.13*sin(y*183.)+.075*sin(y*480.)+.56*(eddy-.5);
- vec3 low=deep?vec3(.004,.025,.17):vec3(.076,.034,.145);
- vec3 high=deep?vec3(.14,.59,.92):vec3(.78,.57,.95);
- vec3 gas=mix(low,high,smoothstep(.12,.96,bands));
- gas=mix(gas,low,.86*exp(-115.*radius*radius));
- gas+=vec3(.46,.34,.23)*exp(-700.*pow(abs(radius-.155),2.));
- return gas;
+ float rim=radius+.062*(eddy-.5)+.046*convection-.205;
+ gas+= (deep?vec3(.12,.38,.5):vec3(.6,.34,.21))*exp(-440.*rim*rim)*(.36+wisps);
+ return mix(gas,low,.91*exp(-81.*radius*radius));
  }
  void main(){
  vec3 n=normalize(N),v=normalize(V),sun=normalize(vec3(-.78,.53,-.43));
  float d=dot(n,sun),edge=pow(1.-max(0.,dot(n,v)),3.);
  vec2 q=st+vec2(.003*t,0.);
- float rock=texture2D(moon,q).r;
- float dust=texture2D(cloud,q+vec2(t*.0027,0.)).b;
- // Warp the fracture paths with three scales of mineral noise.
- float terrain=(kind==5. || kind==6.)?.5:geology(q,.047);
- float mineral=kind==5.?.5:geology(q,.28);
- float veins=abs(terrain+.21*(mineral-.5)-.52);
- float fissure=1.-smoothstep(.002,.009+fwidth(veins)*.6,veins);
- float height=kind==0.?texture2D(cloud,q).r:terrain+.27*mineral-.048*fissure;
- if(kind==1.){rock=max(.04,rock+crater(q)+.56*crater(q*2.));height=rock+.13*mineral-.11*fissure;}
+ vec3 p=spin(normalize(localNormal),.018849556*t);
+ float terrain=(kind==5. || kind==6.)?.5:fbm(p*.071);
+ float mineral=kind==5.?.5:fbm(p*.49);
+ float fine=field(p*3.8);
+ float veins=abs(terrain+.14*(mineral-.5)-.51);
+ float width=max(.002,fwidth(veins));
+ float fissure=1.-smoothstep(.002,.009+width*.45,veins);
+ float rock=0.;
+ float height=terrain+.21*mineral-.09*fissure;
+ if(kind==0.)height=texture2D(cloud,q).r;
+ if(kind==1.){
+ rock=texture2D(moon,q).r+.68*crater(p*4.7)+.4*crater(p*15.1)+.22*crater(p*39.7);
+ rock=clamp(rock,.06,1.);
+ height=rock+.12*mineral+.03*fine;
+ }
  vec3 slope=dFdx(height)*cross(dFdy(n),n)+dFdy(height)*cross(n,dFdx(n));
  float relief=dot(slope,sun)/max(.000001,length(cross(dFdx(n),dFdy(n))));
  if(kind<3. || kind==4.)d+=clamp(relief*.003,-.135,.135)*smoothstep(-.15,.22,d);
- float light=.027+max(0.,d)*1.55;
+ float light=.055+max(0.,d)*1.26;
  vec3 col;
  if(kind==0.){
+ vec2 skyUV=q+vec2(.00043*t,0.);
+ float dust=texture2D(cloud,skyUV).b;
  vec3 land=texture2D(day,q).rgb;
  float ocean=texture2D(cloud,q).g;
  vec3 base=mix(pow(land,vec3(1.75)),vec3(.006,.075,.19),ocean*.58);
- float shade=texture2D(cloud,q+vec2(t*.0027-.0016,.001)).b;
- base*=1.-.28*shade;
+ float shade=texture2D(cloud,skyUV+vec2(-.0016,.001)).b;
+ base*=1.-.38*shade;
  base=mix(base,vec3(.91,.94,1.),smoothstep(.04,.92,dust));
  col=base*(.025+1.5*max(0.,d))+pow(texture2D(night,q).rgb,vec3(1.7))*(1.-smoothstep(-.23,.08,d))*1.85;
- col+=vec3(.98,.76,.5)*ocean*pow(max(0.,dot(n,normalize(v+sun))),34.);
+ col+=vec3(.98,.76,.5)*ocean*pow(max(0.,dot(n,normalize(v+sun))),44.)*(1.-dust);
  }else if(kind==5. || kind==6.){
- col=weather(q,kind==6.)*(.036+1.46*max(0.,d));
+ col=weather(p,kind==6.)*(.063+1.35*max(0.,d));
  }else if(kind==1.){
  // Lunar albedo supplies fine ejecta and crater rims.
  vec3 ore=mix(vec3(.41,.155,.066),vec3(.97,.8,.58),smoothstep(.28,.73,terrain));
- col=ore*rock*(.68+.6*mineral-.32*fissure)*light;
+ col=ore*rock*(.57+.62*mineral+.22*fine)*light;
  }else if(kind==2.){
  float hot=smoothstep(.31,.7,mineral);
  vec3 crust=mix(vec3(.034,.018,.02),vec3(.31,.122,.064),terrain);
  float glow=exp(-veins*26.)*.38+fissure;
  vec3 lava=mix(vec3(1.,.046,.003),vec3(1.9,.56,.04),hot*fissure);
- float ash=geology(q+vec2(.009*t,0.),.08);
+ float ash=fbm(spin(p,.012*t)*.12);
+ crust*=.53+.6*mineral+.31*fine;
  col=mix(crust*light+lava*glow*hot,vec3(.16,.135,.13)*light,smoothstep(.49,.92,ash)*.76);
  }else if(kind==3.){
- float cells=geology(q+vec2(.001*t,0.),.53);
- float spot=smoothstep(.225,.36,terrain+.08*(mineral-.5));
- col=mix(vec3(.88,.042,.001),vec3(1.85,.94,.19),smoothstep(.29,.82,cells))*(.17+.83*spot);
- col*=.97-.49*edge;
+ float cells=fbm(spin(p,.004*t)*1.22+terrain*.026);
+ cells+=.14*(fine-.5);
+ float spot=smoothstep(.285,.43,terrain+.08*(mineral-.5));
+ col=mix(vec3(.5,.016,.001),vec3(1.45,.71,.115),smoothstep(.29,.82,cells))*(.17+.83*spot);
+ col*= (.95-.52*edge)*(.63+.7*mineral);
  }else{
- vec3 ice=mix(vec3(.012,.17,.28),vec3(.78,.95,1.),smoothstep(.21,.73,terrain));
+ vec3 ice=mix(vec3(.012,.17,.28),vec3(.44,.71,.82),smoothstep(.21,.73,terrain));
  float cap=smoothstep(.17,.39,abs(q.y-.5)+.14*(mineral-.5));
- col=mix(ice,vec3(.94,.99,1.),cap)*light*(.72+.51*mineral);
- col+=vec3(.006,.37,.55)*fissure*(.27+mineral);
+ col=mix(ice,vec3(.64,.82,.9),cap*.75)*light*(.52+.52*mineral+.23*fine)*(1.-.65*fissure);
+ col+=vec3(.006,.18,.32)*fissure*(.27+mineral);
+ float splinter=abs(mineral+.05*(fine-.5)-.5);
+ col+=vec3(.09,.22,.27)*(1.-smoothstep(.0,.018,splinter))*exp(-veins*26.);
+ col*=.84+.27*fine;
  col+=vec3(.64,.95,1.)*pow(max(0.,dot(n,normalize(v+sun))),48.);
  }
  if(kind==0. || kind==6.){
@@ -138,12 +187,13 @@ export function planet(i: number, maps: T.Texture[]) {
  float curtain=exp(-abs(polar)*73.)*(.21+.79*mineral);
  col+=mix(vec3(.01,.71,.39),vec3(.32,.07,.91),smoothstep(.0,.03,polar))*curtain*(1.-smoothstep(-.32,.24,d));
  if(kind==0.){
+ float dust=texture2D(cloud,q+vec2(.00043*t,0.)).b;
  float flash=pow(max(0.,sin(t*1.38)),64.);
  col+=vec3(.47,.64,1.)*flash*smoothstep(.75,.93,terrain)*dust;
  }
  }
- col+=hue*(edge*1.65+pow(edge,.45)*.17)*smoothstep(-.36,.56,d);
- col+=vec3(.98,.44,.15)*exp(-abs(d)*19.)*.072;
+ if(kind!=3.)col+=hue*(edge*1.25+pow(edge,.45)*.115)*smoothstep(-.36,.56,d);
+ if(kind==0.||kind==2.)col+=vec3(.98,.44,.15)*exp(-abs(d)*19.)*.06;
  vec3 delta=occluder-n;
  float penumbra=length(delta-sun*dot(delta,sun));
  if(kind!=3. && dot(delta,sun)>0.)col*=.18+.82*smoothstep(.068,.16,penumbra);
@@ -218,7 +268,7 @@ export function planet(i: number, maps: T.Texture[]) {
 		}
 	}
 	body.add(air);
-	if (i === 2 || i === 5 || i === 6) {
+	if (i === 5 || i === 6) {
 		const rings = new T.Mesh(
 			new T.RingGeometry(r * 1.22, r * 2.04, 192),
 			new T.ShaderMaterial({
