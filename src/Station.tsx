@@ -1,44 +1,60 @@
 import { useState, useRef, useEffect } from "react";
 import { sound } from "./telemetry";
 import { email, chapters, rooms } from "./content";
+const services = [
+	[
+		"Website",
+		"station",
+		"A responsive website with a custom visual identity and mobile navigation.",
+	],
+	[
+		"Dashboard",
+		"drishti",
+		"A dashboard for reviewing events, filtering records and exporting reports.",
+	],
+	[
+		"AI search",
+		"lecture",
+		"A search prototype that connects answers to the source material.",
+	],
+	[
+		"ML internship",
+		"drishti",
+		"I am looking for a machine learning internship in computer vision or document search.",
+	],
+] as const;
+
 export function Inquiry() {
-	const [service, choose] = useState(0),
-		[feedback, status] = useState("Copy email");
-	const [name, example, deliverable] = [
-		[
-			"Website",
-			"station",
-			"A responsive site with a custom visual identity and mobile navigation.",
-		],
-		[
-			"Dashboard",
-			"drishti",
-			"An event dashboard with filters, review tools and exportable reports.",
-		],
-		[
-			"AI search",
-			"lecture",
-			"A search prototype that links answers back to your content.",
-		],
-	][service];
+	const [service, choose] = useState(0);
+	const [name, example, description] = services[service];
+	const internship = name === "ML internship";
+	const subject = internship
+		? "Machine learning internship"
+		: name + " inquiry";
+	const brief = internship
+		? "Company and team:\nRole and responsibilities:\nLocation and dates:\nNext steps:"
+		: "What I need built:\nWho will use it:\nTimeline:\nBudget range:";
 	return (
-		<>
-			<div className="tabs">
-				{["Website", "Dashboard", "AI search"].map((n, i) => (
+		<div className="inquiry">
+			<fieldset className="tabs" aria-label="Inquiry type">
+				{services.map(([option], i) => (
 					<button
 						type="button"
-						key={n}
+						key={option}
 						aria-pressed={service === i}
 						onClick={() => choose(i)}
 					>
-						{n}
+						{option}
 					</button>
 				))}
-			</div>
-			<p>
-				{deliverable}{" "}
-				<a className="source" href={"#projects/" + example}>
-					See example ↗
+			</fieldset>
+			<p aria-live="polite">
+				{description}{" "}
+				<a
+					className="source"
+					href={internship ? "#experience" : "#projects/" + example}
+				>
+					{internship ? "See experience" : "See example"} &rarr;
 				</a>
 			</p>
 			<a
@@ -47,31 +63,45 @@ export function Inquiry() {
 					"mailto:" +
 					email +
 					"?subject=" +
-					encodeURIComponent(name + " inquiry") +
+					encodeURIComponent(subject) +
 					"&body=" +
-					encodeURIComponent(
-						"Hi Ekjot,\n\nWhat I need built:\nWho will use it:\nTimeline:\nBudget range:",
-					)
+					encodeURIComponent("Hi Ekjot,\n\n" + brief)
 				}
 			>
-				{email} ↗
-			</a>{" "}
+				{internship ? "Send role details" : "Start a project brief"} &rarr;
+			</a>
+		</div>
+	);
+}
+
+export function EmailContact() {
+	const [message, setMessage] = useState("Copy email");
+	const address = useRef<HTMLAnchorElement>(null);
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(email);
+			setMessage("Copied");
+		} catch {
+			const selection = window.getSelection();
+			if (address.current && selection)
+				selection.selectAllChildren(address.current);
+			setMessage("Copy manually");
+		}
+	}
+	return (
+		<div className="address">
+			<a href={"mailto:" + email} ref={address}>
+				{email}
+			</a>
 			<button
-				className="source"
 				type="button"
+				className="source"
 				aria-live="polite"
-				onClick={async () => {
-					try {
-						await navigator.clipboard.writeText(email);
-						status("Copied");
-					} catch {
-						status("Select the address to copy");
-					}
-				}}
+				onClick={copy}
 			>
-				{feedback}
+				{message}
 			</button>
-		</>
+		</div>
 	);
 }
 export function Ambience() {

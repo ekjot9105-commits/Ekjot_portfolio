@@ -1,4 +1,4 @@
-import { Log, Inquiry, Ambience } from "./Station";
+import { EmailContact, Log, Inquiry, Ambience } from "./Station";
 import {
 	Component,
 	lazy,
@@ -169,10 +169,7 @@ function Chapter({ room, project }: { room: number; project: number }) {
 			return (
 				<>
 					<h2>Let’s build something together.</h2>
-					<p>
-						I’m open to freelance web projects and machine learning internships.
-						Tell me what you’re building and who it’s for.
-					</p>
+					<EmailContact />
 					<Inquiry />
 				</>
 			);
@@ -446,6 +443,9 @@ function App() {
 								<Chapter room={room} project={project} />
 								{room === 5 ? (
 									<footer>
+										<a href={resume} target="_blank" rel="noreferrer">
+											R&eacute;sum&eacute; &#8599;
+										</a>
 										<a href={github}>GitHub ↗</a>
 										<a href={linkedin}>LinkedIn ↗</a>
 										<a href="#origin">Return to Earth</a>
