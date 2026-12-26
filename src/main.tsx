@@ -17,6 +17,7 @@ import {
 	skills,
 	github,
 	linkedin,
+	email,
 } from "./content";
 import "./style.css";
 import { Archive } from "./Archive";
@@ -77,12 +78,18 @@ function Chapter({ room, project }: { room: number; project: number }) {
 						))}
 					</div>
 					<h2>{p.title}</h2>
-					<Archive project={project} />
 					<p>{p.summary}</p>
-					<div className="meta">{p.tools}</div>
+					<Archive project={project} />
+					<div className="stack">{p.tools}</div>
 					<details>
 						<summary>How it works</summary>
+						<h3>Problem</h3>
+						<p>{p.problem}</p>
+						<h3>Implementation</h3>
 						<p>{p.detail}</p>
+						<h3>Outcome</h3>
+						<p>{p.result}</p>
+						<h3>Limitations</h3>
 						<p>{p.limit}</p>
 					</details>
 					<a className="source" href={github + "/" + p.repo}>
@@ -170,6 +177,81 @@ function Chapter({ room, project }: { room: number; project: number }) {
 				</>
 			);
 	}
+}
+const resume = "./Ekjot-Singh.pdf?v=0310e92a";
+function Overview() {
+	return (
+		<main className="overview">
+			<article>
+				<div className="quicklinks">
+					<a href="#origin">&larr; BEYOND</a>
+					<button type="button" onClick={() => window.print()}>
+						Print
+					</button>
+					<a href={resume} target="_blank" rel="noreferrer">
+						R&eacute;sum&eacute; &#8599;
+					</a>
+				</div>
+				<h1>
+					Ekjot Singh<span>.</span>
+				</h1>
+				<p>
+					Computer science student seeking a machine learning internship.
+					Available for freelance web projects.
+				</p>
+				<div className="quicklinks">
+					<a href={"mailto:" + email}>{email}</a>
+					<a href={github}>GitHub &#8599;</a>
+					<a href={linkedin}>LinkedIn &#8599;</a>
+				</div>
+				<h2>Experience</h2>
+				<strong>
+					Open Source Contribution Intern &middot; Vicharanashala Lab, IIT Ropar
+				</strong>
+				<p>
+					Four merged contributions to a literacy and numeracy assessment
+					platform.
+				</p>
+				<div className="quicklinks">
+					{pulls.map(([id, name]) => (
+						<a
+							key={id}
+							href={"https://github.com/vicharanashala/fln/pull/" + id}
+						>
+							#{id} {name} &#8599;
+						</a>
+					))}
+				</div>
+				<h2>Selected projects</h2>
+				{projects.map((p) => (
+					<section key={p.slug}>
+						<strong>
+							{p.name} &middot; {p.title}
+						</strong>
+						<p>{p.result}</p>
+						<div className="stack">{p.tools}</div>
+						<div className="quicklinks">
+							<a href={"#projects/" + p.slug}>Case study &rarr;</a>
+							<a href={github + "/" + p.repo}>Source &#8599;</a>
+						</div>
+					</section>
+				))}
+				<h2>Education &amp; credentials</h2>
+				<p>
+					B.Tech in Computer Science &amp; Engineering &middot; Jaipur
+					Engineering College and Research Centre &middot; Expected 2029
+					&middot; CGPA 8.43/10
+				</p>
+				<p>
+					Machine Learning Specialization &middot; DeepLearning.AI, Coursera
+				</p>
+			</article>
+		</main>
+	);
+}
+function Portfolio() {
+	const overview = useTrip(() => location.hash === "#overview");
+	return overview ? <Overview /> : <App />;
 }
 function App() {
 	const [mode, change] = useState<"orbit" | "cockpit">("orbit");
@@ -301,7 +383,8 @@ function App() {
 						>
 							{menu ? "Close ×" : "Menu +"}
 						</button>
-						<nav className={menu ? "open" : ""}>
+						<nav aria-label="Portfolio" className={menu ? "open" : ""}>
+							<a href="#overview">Quick overview</a>
 							{chapters.map((name, i) => (
 								<a
 									key={name}
@@ -315,7 +398,7 @@ function App() {
 						</nav>
 						<a
 							className="resume"
-							href="./Ekjot-Singh.pdf"
+							href={resume}
 							target="_blank"
 							rel="noreferrer"
 						>
@@ -338,8 +421,9 @@ function App() {
 									Singh<span>.</span>
 								</h1>
 								<p>
-									Web designer &amp; applied AI developer <br />
-									based in Jaipur, India.
+									<strong>Applied AI &amp; web development</strong>
+									<br />I build camera monitoring tools, lecture search and
+									interactive websites.
 								</p>
 								<div className="steps">
 									<button
@@ -451,4 +535,4 @@ function App() {
 	);
 }
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<App />);
+if (root) createRoot(root).render(<Portfolio />);
