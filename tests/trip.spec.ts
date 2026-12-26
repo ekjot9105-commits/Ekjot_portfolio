@@ -43,7 +43,7 @@ for (const width of [1440, 390])
 					.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
 			).toBeTruthy();
 		}
-		await expect(page.locator("footer a")).toHaveCount(3);
+		await expect(page.locator("footer a")).toHaveCount(4);
 		await page.locator('footer a[href="#origin"]').click();
 		await expect(page.getByText(/Begin expedition/)).toBeVisible();
 	});
@@ -183,4 +183,58 @@ test("select Atlas on the miniature orbit map", async ({ page }) => {
 		page.getByRole("heading", { name: "Certifications" }),
 	).toBeVisible();
 	expect(errors).toEqual([]);
+});
+
+test("printable overview bypasses WebGL and links directly to work", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/#overview");
+	await expect(page.locator("canvas")).toHaveCount(0);
+	await expect(page.getByText(/Open Source Contribution Intern/)).toBeVisible();
+	await page.locator('a[href="#projects/lecture"]').click();
+	await expect(
+		page.getByText("A teaching assistant for recorded lectures"),
+	).toBeVisible();
+	await page.goBack();
+	await expect(page.getByText("Selected projects")).toBeVisible();
+});
+test("internship email, contact footer and keyboard access", async ({
+	page,
+	context,
+}) => {
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/#contact");
+	const internship = page.getByRole("button", { name: "ML internship" });
+	await internship.focus();
+	await page.keyboard.press("Enter");
+	const link = page.locator("a.primary");
+	await expect(link).toHaveAttribute("href", /Machine%20learning%20internship/);
+	await expect(link).not.toHaveAttribute("href", /Budget/);
+	await page.getByRole("button", { name: "Copy email" }).click();
+	await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+	await expect(
+		page.locator("footer a.resume,footer a[href*=pdf]"),
+	).toHaveAttribute("href", /Ekjot-Singh.pdf/);
+});
+test("mobile exploration and overview text", async ({ browser }) => {
+	const page = await browser.newPage({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		reducedMotion: "reduce",
+	});
+	await page.goto("/");
+	const explore = page.getByRole("button", { name: "Explore", exact: true });
+	await explore.tap();
+	await expect(page.locator(".copy")).toBeHidden();
+	const reset = page.getByRole("button", { name: "Reset camera" });
+	expect(
+		await reset.evaluate((el) => Math.min(el.clientWidth, el.clientHeight)),
+	).toBeGreaterThanOrEqual(44);
+	await page.keyboard.press("Escape");
+	await expect(page.locator(".copy")).toBeVisible();
+	await page.goto("/#overview");
+	await expect(page.locator(".overview")).not.toContainText("?");
+	await page.close();
 });
