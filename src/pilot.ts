@@ -242,11 +242,11 @@ export function usePilot(
 				const text =
 					"YAW " +
 					degrees(v.yaw) +
-					"?   PITCH " +
+					"\u00b0   PITCH " +
 					degrees(v.pitch) +
-					"?   FOV " +
+					"\u00b0   FOV " +
 					Math.round(camera.fov) +
-					"?";
+					"\u00b0";
 				if (readout.textContent !== text) readout.textContent = text;
 			}
 		}

@@ -185,7 +185,7 @@
 	font: 12px / 1.45 var(--mono);
 }
 .pipeline li + li::before {
-	content: "?";
+	content: "\2192";
 	position: absolute;
 	left: -12px;
 	color: var(--gold);
@@ -201,7 +201,7 @@
 		padding: 8px 12px;
 	}
 	.pipeline li + li::before {
-		content: "?";
+		content: "\2193";
 		left: -14px;
 	}
 }

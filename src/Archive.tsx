@@ -239,7 +239,7 @@ export function Archive({ project }: { project: number }) {
 						target="_blank"
 						rel="noreferrer"
 					>
-						{p.sourceLabel} ? View implementation ?
+						{p.sourceLabel} &middot; View implementation &#8599;
 					</a>
 				</section>
 				<div className="choices">

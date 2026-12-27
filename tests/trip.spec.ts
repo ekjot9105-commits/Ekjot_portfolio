@@ -176,6 +176,8 @@ test("gentle camera controls and cockpit exit", async ({ page }) => {
 	await enter.click();
 	await expect(page.getByText("Pilot view")).toBeVisible();
 	const display = page.locator("#orientation");
+	await expect(display).toContainText("0\u00b0");
+	await expect(page.locator(".instruments")).not.toContainText("?");
 	await expect(display).toContainText("FOV 44");
 	await page.mouse.wheel(0, -350);
 	await expect(display).not.toContainText("FOV 44");

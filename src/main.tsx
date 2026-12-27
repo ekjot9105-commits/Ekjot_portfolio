@@ -370,7 +370,7 @@ function App() {
 					</div>
 					<div className="instruments">
 						<small>
-							{label} ? {home ? "Earth" : "Station"} lock
+							{label} &middot; {home ? "Earth" : "Station"} lock
 						</small>
 						<div id="orientation" aria-live="off" />
 					</div>
