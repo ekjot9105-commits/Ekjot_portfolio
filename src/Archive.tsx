@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import ridge from "../docs/beyond/origin.jpg";
-import vault from "../docs/beyond/transit.jpg";
-import mobile from "../docs/beyond/phone.jpg";
+import originShot from "./gallery/origin.jpg";
+import transitShot from "./gallery/transit.jpg";
+import mobile from "./gallery/phone.jpg";
 import { projects, github, email } from "./content";
 import "./archive.css";
 
@@ -159,7 +159,7 @@ function Comparison() {
 }
 function Studio() {
 	const [i, set] = useState(0);
-	const shots = [ridge, vault, mobile];
+	const shots = [originShot, transitShot, mobile];
 	const notes = [
 		"Earth frames the spacecraft. Visitors can launch the journey or open the project index directly.",
 		"The camera pulls back to track the ship between orbits. Each destination stays in the same 3D scene.",
