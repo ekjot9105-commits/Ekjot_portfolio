@@ -1,5 +1,5 @@
 import { mapUrls } from "./maps";
-import { flightShot, onRoute } from "./flight";
+import { flightShot, onRoute, passage } from "./flight";
 import { galaxy } from "./galaxy";
 import { sound } from "./telemetry";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
@@ -108,6 +108,13 @@ function build(maps: T.Texture[]) {
 		parent.add(sprite);
 		return sprite;
 	}
+	// A broken band of light, placed in the ship's wake. Different depths
+	// give the crossing parallax when the camera banks around the engines.
+	const crossing = Array.from({ length: 22 }, (_, i) => {
+		const cloud = lamp(root, 0, 0, 0, 1, 0xffffff);
+		cloud.scale.set(7 + (i % 5), 2 + (i % 3), 1);
+		return cloud;
+	});
 	const bells = [-1, 1].map((side) => {
 		const bell = nozzle();
 		bell.position.set(side * 0.8, 0, 1.943);
@@ -364,6 +371,7 @@ function build(maps: T.Texture[]) {
 		volume,
 		cluster,
 		update,
+		crossing,
 		bells,
 		bounce,
 		sun,
@@ -482,7 +490,9 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		const yaw = nose + dir * shot.side;
 		const coast = jumping ? arc * arc : 0;
 		const blackout = coast || (id === 6 && s.guide ? arc ** 3 * 0.72 : 0);
-		sound.power = still ? 0.06 : 0.06 + 0.88 * arc;
+		sound.power = still
+			? 0.06
+			: 0.06 + 0.88 * arc * (id === 6 ? 1 - 0.75 * u : 1);
 		// Approach from above the rings, below the sun, or along the debris belt.
 		const arrival = s.guide
 			? T.MathUtils.smootherstep(s.u, 0.42, 0.73) *
@@ -548,6 +558,29 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		});
 		scene.trails.visible = arc > 0.02;
 		scene.trails.material.opacity = 0.36 * arc * arc + coast * 0.47;
+		const pulse = passage(id, s.u, s.guide);
+		if (intro)
+			document
+				.getElementById("flight-progress")
+				?.style.setProperty("--travel", String(s.u));
+		const lightColor = [
+			0x619fff, 0x82d6ff, 0xff9262, 0xffb35f, 0x8ad9ff, 0xcfbfff, 0x647bff,
+		][id];
+		scene.crossing.forEach((cloud, i) => {
+			cloud.visible = pulse > 0;
+			if (!cloud.visible) return;
+			const across = (i - 10.5) * 1.35;
+			const tilt = id === 5 ? 0.52 : id === 6 ? -0.32 : 0.1;
+			cloud.position.set(
+				shipX + across,
+				shipY + tilt * across + Math.sin(i * 3.7) * (id === 6 ? 3 : 0.55),
+				shipZ - 9 + (i % 5) + u * 9,
+			);
+			cloud.material.rotation = tilt;
+			cloud.material.color.setHex(lightColor);
+			cloud.material.opacity =
+				pulse * (id === 3 ? 0.22 : id === 6 ? 0.18 : 0.095);
+		});
 		const fragments = scene.debris;
 		fragments.visible = s.guide && arc > 0.01 && [2, 4, 5].includes(id);
 		if (fragments.visible) {
@@ -555,13 +588,15 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			fragments.material.color.setHex(
 				id === 2 ? 0x966755 : id === 4 ? 0x8bcbed : 0xddd0ff,
 			);
-			fragments.scale.set(1, 1, 1);
+			// Atlas has a shallow ring plane. Kepler and Titan have scattered debris.
+			fragments.scale.set(1, id === 5 ? 0.24 : 1, id === 4 ? 1.35 : 1);
+			fragments.rotation.z = id === 5 ? -0.23 : 0;
 			fragments.material.opacity = arc * arc;
 		}
 		// Lock the far field to the flight path. The near dust and orbit stay in world space.
 		const region = scene.update(s.x / gap, t, s.dx, s.dy, phone);
 		stars.position.set(s.x + s.dx * 0.12, s.dy * 0.08, 0);
-		const shade = 1 - 0.89 * blackout;
+		const shade = (1 - 0.89 * blackout) * (1 - (id === 4 ? 0.48 : 0) * pulse);
 		stars.material.opacity = region.stars * shade;
 		scene.sky.material.uniforms.exposure.value = shade;
 		scene.islands.material.opacity *= shade;

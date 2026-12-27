@@ -35,3 +35,14 @@ export function flightShot(id: number, progress: number, guided: boolean) {
 export function onRoute(index: number, from: number, to: number) {
 	return index === to || index === Math.round(from);
 }
+
+// The same normalized clock drives the camera, in-flight lights and HUD.
+// Keep the first and last frames neutral so cancelling never leaves a tint.
+export function passage(id: number, progress: number, guided: boolean) {
+	if (!guided) return 0;
+	const peak = [0.68, 0.25, 0.46, 0.64, 0.44, 0.59, 0.56][id];
+	return (
+		MathUtils.smootherstep(progress, peak - 0.23, peak) *
+		(1 - MathUtils.smootherstep(progress, peak, peak + 0.25))
+	);
+}

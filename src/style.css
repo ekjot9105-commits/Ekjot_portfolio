@@ -312,12 +312,7 @@ details {
 	height: 2px;
 	background: var(--gold);
 	transform-origin: left;
-	animation: progress 4.65s linear;
-}
-@keyframes progress {
-	from {
-		transform: scaleX(0);
-	}
+	transform: scaleX(var(--travel, 0));
 }
 @media (prefers-reduced-motion: no-preference) {
 	main:not(.still) .copy {
@@ -1000,5 +995,18 @@ header {
 	}
 	.copy .stack {
 		font-size: 12px;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.flight strong {
+		animation: flightTitle 0.55s ease-out;
+	}
+}
+@keyframes flightTitle {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+		letter-spacing: 0.03em;
 	}
 }

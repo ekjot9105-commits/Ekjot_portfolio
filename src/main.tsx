@@ -393,7 +393,7 @@ function App() {
 						<div>
 							<small>MOVE TO STEER　/　0{room + 1}</small>
 							<strong>{label}</strong>
-							<div className="track" />
+							<div className="track" id="flight-progress" />
 						</div>
 						<button type="button" onClick={settle}>
 							Skip to {home ? "Origin" : chapters[room]} →
