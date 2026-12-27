@@ -1,3 +1,4 @@
+import { mapUrls } from "./maps";
 import { flightShot, onRoute } from "./flight";
 import { galaxy } from "./galaxy";
 import { sound } from "./telemetry";
@@ -14,6 +15,9 @@ type Props = Controls & {
 	ready: () => void;
 	fail: () => void;
 };
+const sunAxis = new T.Vector3(-0.78, 0.53, -0.43).normalize();
+const orbitalAxis = new T.Vector3(0.49, 0, -0.88).normalize();
+const initialPlane = new T.Vector3(-0.41, 1, 0.09).normalize();
 function build(maps: T.Texture[]) {
 	// Longitude advances beyond one revolution. Repeat U without wrapping the poles.
 	for (const map of maps) {
@@ -21,6 +25,11 @@ function build(maps: T.Texture[]) {
 		map.anisotropy = 8;
 		map.needsUpdate = true;
 	}
+	const scratch = {
+		plane: new T.Vector3(),
+		ray: new T.Vector3(),
+		offset: new T.Vector3(),
+	};
 	const root = new T.Group(),
 		ship = craft();
 	const volume = surfaceNoise();
@@ -63,8 +72,9 @@ function build(maps: T.Texture[]) {
 	root.add(ship);
 	const c = document.createElement("canvas");
 	c.width = c.height = 128;
-	const ctx = c.getContext("2d")!,
-		g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+	const ctx = c.getContext("2d");
+	if (!ctx) throw new Error("Canvas texture unavailable");
+	const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
 	for (const [v, color] of [
 		[0, "#ffffff"],
 		[0.08, "#ffffffee"],
@@ -110,7 +120,8 @@ function build(maps: T.Texture[]) {
 	const jets = [-1, 1].map((side) =>
 		lamp(ship, side * 0.8, 0, 2.1, 2.1, 0x5ecaff),
 	);
-	const plumes = jets.map((j) => {
+	const plumeClock = { value: 0 };
+	const plumes = jets.map((j, i) => {
 		const plume = new T.Mesh(
 			new T.CylinderGeometry(0.024, 0.172, 1, 28, 1, true)
 				.translate(0, 0.5, 0)
@@ -121,7 +132,26 @@ function build(maps: T.Texture[]) {
 				side: T.DoubleSide,
 				blending: T.AdditiveBlending,
 				vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-				fragmentShader: `varying vec2 v;void main(){float power=pow(1.-v.y,2.);gl_FragColor=vec4(mix(vec3(.08,.36,1.),vec3(.67,.98,1.),power),power*.56);}`,
+				uniforms: {
+					clock: plumeClock,
+					phase: { value: i * 2.7 },
+					burn: { value: 0 },
+				},
+				fragmentShader: `
+ varying vec2 v;
+ uniform float clock, phase, burn;
+ void main(){
+   float z = v.y;
+   float angle = v.x * 6.2831853;
+   float ripple = sin(angle*5. + phase + z*19. - clock*12.);
+   float filament = sin(angle*13. - z*32. + clock*17. + phase);
+   float cells = pow(.5+.5*cos(z*27. + ripple*.36 - burn*2.), 4.);
+   float edge = 1. - smoothstep(.48,1.,z + z*.055*filament);
+   float density = edge*(1.-z)*(.36+.4*cells*burn+.09*ripple+.055*filament);
+   vec3 plasma = mix(vec3(.13,.24,1.), vec3(.13,.8,1.),1.-z);
+   plasma = mix(plasma, vec3(.88,1.,1.), exp(-z*6.)+.18*cells*burn);
+   gl_FragColor=vec4(plasma,density);
+ }`,
 			}),
 		);
 		plume.position.copy(j.position);
@@ -134,7 +164,9 @@ function build(maps: T.Texture[]) {
 	});
 	const sun = lamp(root, 8, 13, -35, 24, 0xffbe83);
 	const key = new T.DirectionalLight(0xffe3bf, 4.6);
-	root.add(key, key.target);
+	const fill = new T.DirectionalLight(0x89bcff, 1.6);
+	root.add(key, key.target, fill);
+	fill.target = key.target;
 	const strobes = [-1, 1].map((side) =>
 		lamp(ship, side * 2.31, 0.046, 1.86, 0.32, side < 0 ? 0xff451f : 0x48ffde),
 	);
@@ -206,11 +238,13 @@ function build(maps: T.Texture[]) {
 	const stars = field(36000, 1.19, false),
 		dust = field(5400, 0.032, true);
 	// Deflect only nearby dust in projected space, fading out with distance.
+	const swirl = { value: 0 };
 	const hover = { value: new T.Vector3(2, 2, 1) };
 	dust.material.onBeforeCompile = (shader) => {
 		shader.uniforms.hover = hover;
+		shader.uniforms.swirl = swirl;
 		shader.vertexShader =
-			"uniform vec3 hover;\n" +
+			"uniform vec3 hover; uniform float swirl;\n" +
 			shader.vertexShader.replace(
 				"#include <project_vertex>",
 				`
@@ -218,7 +252,8 @@ function build(maps: T.Texture[]) {
  vec2 d=gl_Position.xy/max(.01,gl_Position.w)-hover.xy;
  d.x*=hover.z;
  float falloff=exp(-dot(d,d)*12.)*smoothstep(-24.,0.,mvPosition.z);
- gl_Position.xy+=vec2(d.x/hover.z,d.y)*falloff*.85*gl_Position.w;
+ vec2 current = d*.72 + vec2(-d.y,d.x)*swirl;
+ gl_Position.xy+=vec2(current.x/hover.z,current.y)*falloff*gl_Position.w;
  `,
 			);
 	};
@@ -340,14 +375,18 @@ function build(maps: T.Texture[]) {
 		relay,
 		meteor,
 
+		swirl,
 		hover,
 		trails,
+		scratch,
 		root,
 		ship,
 		stars,
 		haze,
 		noise,
 		glints,
+		plumeClock,
+		fill,
 		plumes,
 		dust,
 		planets,
@@ -358,12 +397,7 @@ function build(maps: T.Texture[]) {
 	};
 }
 function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
-	const maps = useLoader(T.TextureLoader, [
-		"./earth_day_4096.jpg",
-		"./earth_night_4096.jpg",
-		"./earth_bump_roughness_clouds_4096.jpg",
-		"./moon_1024.jpg",
-	]);
+	const maps = useLoader(T.TextureLoader, mapUrls);
 	const scene = useMemo(() => build(maps), [maps]);
 	const gl = useThree((s) => s.gl);
 	const state = useRef({
@@ -491,6 +525,9 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		camera.fov = 44 + arc * (s.guide ? 5 : 4) + shot.lens + coast * 9;
 		camera.updateProjectionMatrix();
 		const { stars, ship, dust, planets, docks, jets, belt } = scene;
+		scene.swirl.value = still
+			? 0
+			: (exploring ? 0.69 : 0.22) * Math.sin(t * 1.7) * (1 - arc);
 		scene.hover.value.set(still ? 3 : s.dx, still ? 3 : s.dy, camera.aspect);
 		scene.relay.position.set(
 			base + Math.sin(t * 0.18 + s.x / gap) * 8,
@@ -532,11 +569,9 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		scene.relay.visible = blackout < 0.1;
 
 		scene.cluster.material.opacity = region.stars * 0.57 * shade;
-		const plane = new T.Vector3(-region.tilt, 1, region.height).normalize();
-		scene.cluster.quaternion.setFromUnitVectors(
-			new T.Vector3(-0.41, 1, 0.09).normalize(),
-			plane,
-		);
+		const { plane, ray, offset } = scene.scratch;
+		plane.set(-region.tilt, 1, region.height).normalize();
+		scene.cluster.quaternion.setFromUnitVectors(initialPlane, plane);
 		scene.sun.material.opacity = region.sun * shade;
 		const core = scene.sun.children[0];
 		if (core instanceof T.Sprite) core.material.opacity = region.sun * shade;
@@ -568,6 +603,7 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			body.visible =
 				Math.abs(s.x - j * gap) < 65 &&
 				(!jumping || onRoute(j, s.from / gap, id));
+			if (!body.visible) return;
 			uniforms.t.value = t;
 			if (j === 5) {
 				const debris = body.getObjectByName("ring ice");
@@ -577,8 +613,6 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 				}
 			}
 			const a = t * 0.093 + j * 1.7 - 0.44;
-			const sunAxis = new T.Vector3(-0.78, 0.53, -0.43).normalize();
-			const orbitalAxis = new T.Vector3(0.49, 0, -0.88).normalize();
 			uniforms.occluder.value
 				.copy(sunAxis)
 				.multiplyScalar(1.52 * Math.cos(a))
@@ -590,6 +624,7 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			d.visible =
 				Math.abs(s.x - gap * (j + 1)) < 52 &&
 				(!jumping || onRoute(j + 1, s.from / gap, id));
+			if (!d.visible) return;
 			d.position.set(
 				(j + 1) * gap + (phone ? 5.15 : w * (j === 4 ? 1.93 : 2.8)),
 				phone ? 0.61 : [2.35, 2.12, -0.48, 2.4, 2.65, 2.3][j],
@@ -628,11 +663,9 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			13 + Math.sin(t * 0.08) * 6,
 			-35,
 		);
-		const ray = new T.Vector3()
-			.subVectors(sun.position, ship.position)
-			.normalize();
+		ray.subVectors(sun.position, ship.position).normalize();
 		let exposure = 1;
-		const offset = new T.Vector3();
+
 		for (const { body, r } of planets) {
 			if (!body.visible) continue;
 			offset.subVectors(body.position, ship.position);
@@ -682,10 +715,32 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			0.12 +
 			arc * (1.33 - 0.84 * u) +
 			0.34 * Math.sin(Math.PI * T.MathUtils.clamp(s.u / 0.36, 0, 1)) ** 2;
-		scene.bounce.color.copy(planets[Math.round(s.x / gap)].uniforms.hue.value);
-		scene.bounce.intensity = 1.6 + 0.7 * (1 - exposure);
+		// Blend reflected light between the actual departure and arrival worlds.
+		const source = planets[Math.round(s.from / gap)];
+		const destination = planets[id];
+		const tint = scene.bounce.color
+			.copy(source.uniforms.hue.value)
+			.lerp(destination.uniforms.hue.value, u);
+		scene.fill.color.setHex(0xb6d4ff).lerp(tint, 0.38 * (1 - arc));
+		scene.fill.intensity = (1.5 + 0.55 * (1 - exposure)) * (1 - 0.6 * blackout);
+		scene.fill.position.copy(ship.position);
+		offset
+			.copy(source.body.position)
+			.lerp(destination.body.position, u)
+			.sub(ship.position)
+			.normalize();
+		scene.fill.position.addScaledVector(offset, 2.3);
+		scene.fill.position.x += 4;
+		scene.fill.position.y += 1;
+		scene.fill.position.z += 3.8;
+		// Inverse square attenuation must follow the scale of the ship.
+		scene.bounce.intensity =
+			ship.scale.x ** 2 * (6 + 4 * (1 - exposure)) * (1 - 0.8 * arc);
+		scene.plumeClock.value = t;
 		scene.plumes.forEach((p, i) => {
 			const bell = scene.bells[i];
+			const burn = Math.min(1, thrust);
+			p.material.uniforms.burn.value = burn;
 			bell.rotation.set(0.095 * bank * (i ? 1 : -1), -0.14 * dir * bank, 0);
 			p.rotation.copy(bell.rotation);
 			bell.material.emissive.setRGB(
@@ -693,7 +748,11 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 				0.085 * thrust,
 				0.14 * thrust,
 			);
-			p.scale.z = thrust * (2.4 + 0.09 * Math.sin(t * 34));
+			p.scale.z =
+				thrust *
+				(2.7 +
+					0.09 * Math.sin(t * 27 + i * 2.7) +
+					0.065 * Math.sin(t * 15 + i));
 		});
 		for (const j of jets)
 			j.scale.setScalar(1.29 + thrust * 2.36 + 0.057 * Math.sin(t * 22));
@@ -702,13 +761,12 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 	return (
 		<>
 			<ambientLight intensity={0.45} color="#adc8ff" />
-			<directionalLight position={[5, 1, 2]} color="#89bcff" intensity={1.6} />
+
 			<primitive object={scene.root} />
 		</>
 	);
 }
 export default function World(props: Props) {
-	if (!supported) throw Error("WebGL unavailable");
 	return (
 		<Canvas
 			frameloop={props.still ? "demand" : "always"}
@@ -719,4 +777,3 @@ export default function World(props: Props) {
 		</Canvas>
 	);
 }
-const supported = !!document.createElement("canvas").getContext("webgl2");

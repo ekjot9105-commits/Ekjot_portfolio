@@ -1,3 +1,5 @@
+import { preload } from "react-dom";
+import { mapUrls } from "./maps";
 import { EmailContact, Log, Inquiry, Ambience } from "./Station";
 import {
 	Component,
@@ -21,7 +23,15 @@ import {
 } from "./content";
 import "./style.css";
 import { Archive } from "./Archive";
-const World = lazy(() => import("./World"));
+const World = lazy(async () => {
+	const probe = document.createElement("canvas").getContext("webgl2");
+	if (!probe) throw Error("WebGL unavailable");
+	probe.getExtension("WEBGL_lose_context")?.loseContext();
+	const world = import("./World");
+	for (const url of mapUrls)
+		preload(url, { as: "image", crossOrigin: "anonymous" });
+	return world;
+});
 class Guard extends Component<{ children: ReactNode; fail: () => void }> {
 	state = { failed: false };
 	static getDerivedStateFromError() {
@@ -339,7 +349,7 @@ function App() {
 					<div className="hud">
 						<small>BEYOND / {label}</small>
 						<strong>Pilot view</strong>
-						<span>Drag to look around &middot; Scroll to zoom</span>
+						<span>Drag to look around &middot; Scroll or pinch to zoom</span>
 						<div>
 							<button type="button" onClick={() => change("orbit")}>
 								Exit cockpit
