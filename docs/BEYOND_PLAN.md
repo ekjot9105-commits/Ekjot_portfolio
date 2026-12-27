@@ -24,7 +24,7 @@ Support two-finger zoom in orbit and cockpit. Pinching must never select a ship 
 
 ## Phase 10 ? Release checks
 
-The Pages workflow runs lint, unit tests, a production build and two Chrome release checks before uploading the site. The checks use the repository subpath. They cover the r?sum? bytes and version, the printable overview on A4 and Letter, all three gallery images and the direct work and contact links at two viewport sizes. The full browser suite separately covers navigation, WebGL fallback, motion settings and camera reset.
+The Pages workflow runs lint, unit tests, a production build and three Chrome release checks before uploading the site. The checks use the repository subpath. They cover the r?sum? bytes and version, the printable overview on A4 and Letter, all three gallery images and the direct work and contact links at two viewport sizes. The full browser suite separately covers navigation, WebGL fallback, motion settings and camera reset.
 
 ## Phase 11 ? Performance and polish
 

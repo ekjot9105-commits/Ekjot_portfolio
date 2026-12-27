@@ -48,11 +48,11 @@ test("recruiter overview serves the current PDF and prints on one page", async (
 	).toEqual([]);
 });
 
-test("direct project and contact paths bypass flights on desktop and mobile", async ({
-	page,
-}) => {
-	test.setTimeout(60000);
-	for (const width of [390, 1440]) {
+// Keep software-rendered WebGL idle while exercising the recruiter path.
+for (const width of [390, 1440]) {
+	test("direct project and contact paths at " + width, async ({ page }) => {
+		test.setTimeout(120000);
+		await page.emulateMedia({ reducedMotion: "reduce" });
 		await page.setViewportSize({ width, height: 844 });
 		await page.goto("./#origin");
 		await page.locator('.steps a[href="#projects"]').click();
@@ -74,5 +74,5 @@ test("direct project and contact paths bypass flights on desktop and mobile", as
 			"href",
 			"mailto:" + email,
 		);
-	}
-});
+	});
+}

@@ -34,7 +34,7 @@ jobs:
       - name: Verify portfolio release in Chrome
         env:
           PAGES_PREVIEW: "1"
-        run: npx playwright test tests/release.spec.ts
+        run: npx playwright test tests/release.spec.ts --reporter=github,list
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
