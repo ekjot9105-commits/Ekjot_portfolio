@@ -1,19 +1,28 @@
-# BEYOND
+﻿# BEYOND
 
-[Development roadmap](docs/BEYOND_PLAN.md)
+[Ekjot Singh’s portfolio](https://ekjot9105-commits.github.io/Ekjot_portfolio/) · [Recruiter overview](https://ekjot9105-commits.github.io/Ekjot_portfolio/#overview) · [Roadmap](docs/BEYOND_PLAN.md)
 
-An interactive portfolio in seven orbits. [Watch the flight](docs/beyond/tour.mp4) or [preview the opening](docs/beyond/origin.jpg).
+BEYOND is an interactive portfolio built with React, TypeScript, Three.js and React Three Fiber. The header jumps directly to a chapter. Begin expedition follows a guided route across seven destinations.
 
-Run npm ci and npm run dev. Run npm run build, npm test and npm run test:e2e for production checks.
+## Run locally
 
-Begin expedition follows a guided route. Move the pointer during travel to bank the ship. The arrow keys change destinations when the page has focus. Escape skips travel. The orbit selector and EKO flight log support direct transfers. The log stores progress for the browser session. Header links open the content immediately. Motion off and Lightweight view remain available.
+Use Node.js and npm. Run `npm ci`, then `npm run dev`. Open the URL Vite prints.
 
-The spacecraft, stations and orbital debris use procedural geometry. Distances, lighting, planets and flight paths are artistic interpretations. Surface map files come from the [Three.js planet example assets](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets). Review individual texture redistribution rights before public deployment. Space Grotesk and IBM Plex Mono are bundled through Fontsource.
+## Controls
 
-The original mountain design and planning records remain in the older docs for reference. The production website is unchanged until a separate deployment.
+- Choose Explore to hide the text. Return restores the current chapter. Map shows visited destinations for the current tab.
+- Drag open space to orbit. Scroll or pinch to zoom. Reset recentres the camera.
+- Select the ship to enter Cockpit. Escape exits the cockpit, skips a flight or leaves Explore depending on the current view.
+- Audio is opt-in. Motion off reduces animation. Lightweight view works without WebGL.
 
-## Exploring the orbital scene
+## Checks and deployment
 
-Drag the open sky to orbit the spacecraft. Scroll to zoom or click a planet or station for a closer look. Use the reset arrow to centre the camera. Click the ship or use Cockpit to enter the pilot view. Escape returns to the portfolio.
+Run `npm run lint`, `npm test`, `npm run build` and `npm run test:e2e`. The Playwright suite uses Google Chrome. It starts a dedicated preview on port 4197 and closes it after the suite. Rebuild before testing the preview.
 
-Audio is optional. Engine noise follows flight state, stereo position follows the pointer and a filtered radio burst marks a destination change. The moving moon casts an approximate shader shadow. The controls are designed for exploring a guided scene, with compressed distances.
+The GitHub Pages workflow checks the main branch before publishing. To run its browser checks locally, stop any Vite preview, set the environment variable `PAGES_PREVIEW` to `1` and run `npx playwright test tests/release.spec.ts`. Unset the variable before running the full suite. The build uses relative asset paths for hosting under the repository name.
+
+## Maintenance
+
+Edit portfolio data in `src/content.ts` and chapter copy in `src/main.tsx`. Keep the résumé and surface maps in `public/`. The project gallery imports its three screenshots from `src/gallery/`.
+
+Surface maps come from the [Three.js planet examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets). Review individual texture redistribution rights before reuse. Fonts are Space Grotesk and IBM Plex Mono via Fontsource.
