@@ -138,8 +138,9 @@ function Chapter({ room, project }: { room: number; project: number }) {
 				<>
 					<h2>Vicharanashala Lab · IIT Ropar</h2>
 					<p>
-						As an open-source contribution intern, I worked on a literacy and
-						numeracy assessment platform. Maintainers merged four of my changes.
+						<strong>Four merged contributions</strong> during my open-source
+						internship. I mapped 29 concepts to assessment modes and fixed how
+						the platform handles corrupt PDFs.
 					</p>
 					{pulls.map(([id, name, detail]) => (
 						<details key={id}>
@@ -260,6 +261,25 @@ function Portfolio() {
 	const overview = useTrip(() => location.hash === "#overview");
 	return overview ? <Overview /> : <App />;
 }
+// Recheck on disclosure changes as well as scrolling. A short chapter can
+// become scrollable when a visitor opens a case study or contribution.
+function watchChapter(panel: HTMLElement | null) {
+	if (!panel) return;
+	const update = () =>
+		panel.toggleAttribute(
+			"data-more",
+			panel.scrollHeight - panel.clientHeight - panel.scrollTop > 2,
+		);
+	const observer = new ResizeObserver(update);
+	observer.observe(panel);
+	for (const child of panel.children) observer.observe(child);
+	panel.addEventListener("scroll", update, { passive: true });
+	return () => {
+		observer.disconnect();
+		panel.removeEventListener("scroll", update);
+	};
+}
+
 function App() {
 	const [mode, change] = useState<"orbit" | "cockpit">("orbit");
 	useEffect(() => {
@@ -449,6 +469,7 @@ function App() {
 					</header>
 					<section
 						className="copy"
+						ref={watchChapter}
 						aria-label={home ? "Introduction" : chapters[room]}
 						hidden={explore && !lite}
 						key={room + ":" + project}

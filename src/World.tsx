@@ -451,7 +451,7 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		s.u =
 			still || (s.guide && !intro)
 				? 1
-				: Math.min(1, s.u + dt / (s.guide ? 4.65 : 1.18));
+				: Math.min(1, s.u + dt / (s.guide ? 4.65 : 0.48));
 		if (intro && s.u === 1) settle();
 		if (!still) s.time += dt;
 		const t = s.time,
