@@ -27,6 +27,11 @@ export function usePilot(
 		hover: "",
 	});
 	const ray = useRef(new T.Raycaster());
+	const axes = useRef({
+		up: new T.Vector3(0, 1, 0),
+		right: new T.Vector3(),
+		rotation: new T.Quaternion(),
+	});
 	const identify = useCallback(
 		(room: number) => {
 			const dock = docks[room];
@@ -57,7 +62,20 @@ export function usePilot(
 			drag = false,
 			moved = false;
 		const hint = document.getElementById("scan");
+		const touches = new Map<number, PointerEvent>();
+		function span() {
+			const [a, b] = touches.values();
+			return Math.max(
+				12,
+				Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+			);
+		}
+		function zoomBy(amount: number) {
+			v.zoom = T.MathUtils.clamp(v.zoom + amount, -0.4, 0.85);
+			invalidate();
+		}
 		function reset() {
+			touches.clear();
 			invalidate();
 			drag = false;
 			el.style.cursor = "grab";
@@ -65,7 +83,18 @@ export function usePilot(
 			v.hover = "";
 		}
 		function down(e: PointerEvent) {
-			if (!e.isPrimary || useTrip.getState().intro) return;
+			if (useTrip.getState().intro) return;
+			if (e.pointerType === "touch") {
+				touches.set(e.pointerId, e);
+				el.setPointerCapture(e.pointerId);
+				if (touches.size > 1) {
+					// Suppress picking until all fingers have lifted.
+					drag = false;
+					if (hint) hint.hidden = true;
+					return;
+				}
+			}
+			if (!e.isPrimary) return;
 			previousX = startX = e.clientX;
 			previousY = startY = e.clientY;
 			drag = true;
@@ -73,6 +102,17 @@ export function usePilot(
 			el.setPointerCapture(e.pointerId);
 		}
 		function move(e: PointerEvent) {
+			if (e.pointerType === "touch") {
+				if (!touches.has(e.pointerId)) return;
+				if (touches.size === 2) {
+					const before = span();
+					touches.set(e.pointerId, e);
+					zoomBy(Math.log(span() / before));
+					return;
+				}
+				touches.set(e.pointerId, e);
+				if (!drag || touches.size > 1) return;
+			}
 			if (!e.isPrimary) return;
 			invalidate();
 			if (drag) {
@@ -103,6 +143,7 @@ export function usePilot(
 			hint.style.top = Math.min(innerHeight - 56, e.clientY + 18) + "px";
 		}
 		function up(e: PointerEvent) {
+			touches.delete(e.pointerId);
 			if (!e.isPrimary) return;
 			invalidate();
 			if (!drag) return;
@@ -122,9 +163,8 @@ export function usePilot(
 				v.zoom = v.zoom ? 0 : 0.48;
 		}
 		function wheel(e: WheelEvent) {
-			invalidate();
 			e.preventDefault();
-			v.zoom = T.MathUtils.clamp(v.zoom - e.deltaY * 0.0007, -0.4, 0.85);
+			zoomBy(-e.deltaY * 0.0007);
 		}
 		function center() {
 			invalidate();
@@ -175,17 +215,13 @@ export function usePilot(
 			camera.position.y += 0.21;
 			camera.lookAt(target);
 		}
-		const pivot = ship.position.clone();
+		const pivot = ship.position;
+		const { up, right, rotation } = axes.current;
 		if (mode === "orbit") {
-			camera.position
-				.sub(pivot)
-				.applyAxisAngle(new T.Vector3(0, 1, 0), v.yaw)
-				.add(pivot);
-			camera.quaternion.premultiply(
-				new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), v.yaw),
-			);
+			camera.position.sub(pivot).applyAxisAngle(up, v.yaw).add(pivot);
+			camera.quaternion.premultiply(rotation.setFromAxisAngle(up, v.yaw));
 			// Rotate the camera position with its aim so the ship stays in frame.
-			const right = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+			right.set(1, 0, 0).applyQuaternion(camera.quaternion);
 			camera.position
 				.sub(pivot)
 				.applyAxisAngle(right, v.pitch)

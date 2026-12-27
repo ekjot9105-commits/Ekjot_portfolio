@@ -227,6 +227,10 @@ test("mobile exploration and overview text", async ({ browser }) => {
 	await page.goto("/");
 	const explore = page.getByRole("button", { name: "Explore", exact: true });
 	await explore.tap();
+	const kepler = page.getByRole("button", { name: "Fly to Kepler" });
+	await kepler.tap();
+	await expect(page).toHaveURL(/#projects$/);
+	await expect(kepler).toHaveAttribute("aria-current", "step");
 	await expect(page.locator(".copy")).toBeHidden();
 	const reset = page.getByRole("button", { name: "Reset camera" });
 	expect(
@@ -263,4 +267,61 @@ test("Explore survives flights, skip, map and history until Return", async ({
 	await expect(
 		page.getByRole("heading", { name: "Certifications" }),
 	).toBeVisible();
+});
+
+test("pinch zooms the scene without picking and reset restores framing", async ({
+	browser,
+}) => {
+	const page = await browser.newPage({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		reducedMotion: "reduce",
+	});
+	// Read the actual camera transform uploaded to WebGL, independent of pixel noise.
+	await page.addInitScript(() => {
+		const gl = WebGL2RenderingContext.prototype;
+		const views = new WeakSet<WebGLUniformLocation>();
+		gl.getUniformLocation = new Proxy(gl.getUniformLocation, {
+			apply(fn, self, args) {
+				const location = Reflect.apply(fn, self, args);
+				if (location && args[1] === "viewMatrix") views.add(location);
+				return location;
+			},
+		});
+		gl.uniformMatrix4fv = new Proxy(gl.uniformMatrix4fv, {
+			apply(fn, self, args) {
+				if (views.has(args[0]))
+					Object.assign(window, { viewDepth: args[2][14] });
+				return Reflect.apply(fn, self, args);
+			},
+		});
+	});
+	await page.goto("/");
+	await page.getByRole("button", { name: "Explore", exact: true }).tap();
+	const cdp = await page.context().newCDPSession(page);
+	const pinch = async (
+		type: "touchStart" | "touchMove" | "touchEnd",
+		distance: number,
+	) => {
+		await cdp.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints: distance
+				? [
+						{ x: 195 - distance, y: 230, id: 1 },
+						{ x: 195 + distance, y: 230, id: 2 },
+					]
+				: [],
+		});
+	};
+	const depth = () =>
+		page.evaluate(() => (window as Window & { viewDepth: number }).viewDepth);
+	await expect.poll(depth).toBeCloseTo(-13, 2);
+	await pinch("touchStart", 45);
+	await pinch("touchMove", 120);
+	await pinch("touchEnd", 0);
+	await expect(page.getByText("Exit cockpit")).toBeHidden();
+	await expect.poll(depth).toBeGreaterThan(-12);
+	await page.getByRole("button", { name: "Reset camera" }).tap();
+	await expect.poll(depth).toBeCloseTo(-13, 2);
+	await page.close();
 });

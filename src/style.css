@@ -659,6 +659,14 @@ h1 {
 	color: #a9dcff;
 	font-size: 15px;
 }
+.address a {
+	user-select: all;
+	font-size: clamp(17px, 1.6vw, 23px);
+	font-weight: 550;
+}
+.copy footer a:last-child {
+	color: #b7cae3;
+}
 .quicklinks:first-child a:first-child {
 	margin-right: auto;
 	color: var(--gold);
@@ -690,9 +698,9 @@ h1 {
 		background: white;
 		padding: 0;
 	}
-	.overview,
-	.overview * {
-		color: #111 !important;
+	main.overview,
+	main.overview :is(article, article *) {
+		color: #111;
 		font-size: 10pt;
 		line-height: 1.3;
 	}
@@ -729,11 +737,6 @@ h1 {
 	flex-wrap: wrap;
 	gap: 0 20px;
 }
-.address a {
-	user-select: all;
-	font-size: clamp(17px, 1.6vw, 23px);
-	font-weight: 550;
-}
 .address button {
 	font: 13px var(--mono);
 }
@@ -749,6 +752,10 @@ h1 {
 	border: none;
 	padding: 0;
 	min-width: 0;
+}
+.controls > button {
+	min-height: 44px;
+	min-width: 44px;
 }
 .inquiry .tabs button {
 	font-size: 16px;
@@ -767,9 +774,6 @@ h1 {
 	border-top: 1px solid var(--line);
 	gap: 2px 22px;
 	font-size: 15px;
-}
-.copy footer a:last-child {
-	color: #b7cae3;
 }
 @media (max-width: 760px) {
 	.inquiry {
@@ -840,10 +844,6 @@ main:not(.lite, .exploring, .transit)::before {
 }
 .dashboard > .copy {
 	position: relative;
-}
-.controls > button {
-	min-height: 44px;
-	min-width: 44px;
 }
 .controls > button span {
 	display: none;
@@ -922,12 +922,12 @@ main:not(.lite, .exploring, .transit)::before {
 	.explore::before {
 		display: none;
 	}
+	.copy {
+		overscroll-behavior: contain;
+	}
 	.inside .copy {
 		max-height: min(55dvh, 100%);
 		padding-bottom: 18px;
-	}
-	.copy {
-		overscroll-behavior: contain;
 	}
 }
 @media (max-width: 380px) {
@@ -939,5 +939,37 @@ main:not(.lite, .exploring, .transit)::before {
 	}
 	header {
 		gap: 6px;
+	}
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 9 / 10) {
+	main.exploring {
+		grid-template-rows: 60px minmax(0, 1fr) 150px;
+	}
+	.exploring .dock .orbits {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		flex: none;
+		height: 52px;
+	}
+	.exploring .orbits::before {
+		top: 14px;
+	}
+	.exploring .orbits button {
+		height: 48px;
+		padding: 7px 0 0;
+		grid-template-rows: 14px 16px;
+		gap: 7px;
+		font: 10px var(--mono);
+		letter-spacing: 0;
+		text-transform: none;
+	}
+	.exploring .orbits button[aria-current] {
+		color: var(--gold);
+	}
+}
+@media (max-width: 370px) {
+	.exploring .orbits button {
+		font-size: 8px;
 	}
 }
