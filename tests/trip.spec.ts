@@ -70,6 +70,11 @@ test("project exhibits and keyboard return", async ({ page }) => {
 		await page.locator(".exhibit").click();
 		const d = page.getByRole("dialog");
 		await expect(d).toBeVisible();
+		await expect(d.locator(".pipeline li")).toHaveCount(4);
+		await expect(d.locator(".pipeline a")).toHaveAttribute(
+			"href",
+			/github.com.*\/blob\//,
+		);
 		if (name === "DRISHTI") {
 			await d.getByRole("slider").press("Home");
 			await expect(d.getByText(/APPROACH/)).toBeVisible();

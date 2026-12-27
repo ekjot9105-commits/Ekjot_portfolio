@@ -226,6 +226,22 @@ export function Archive({ project }: { project: number }) {
 					</button>
 				</div>
 				{opened && <Exhibit />}
+				<section className="pipeline">
+					<h3>System design</h3>
+					<ol>
+						{p.flow.map((step) => (
+							<li key={step}>{step}</li>
+						))}
+					</ol>
+					<p>{p.result}</p>
+					<a
+						href={github + "/" + p.repo + "/blob/" + p.implementation}
+						target="_blank"
+						rel="noreferrer"
+					>
+						{p.sourceLabel} ? View implementation ?
+					</a>
+				</section>
 				<div className="choices">
 					<a href={github + "/" + p.repo}>Source code ↗</a>
 					<a

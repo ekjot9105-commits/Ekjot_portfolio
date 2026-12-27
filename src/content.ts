@@ -17,9 +17,14 @@ export const rooms = [
 export const github = "https://github.com/ekjot9105-commits";
 export const linkedin = "https://www.linkedin.com/in/ekjot-singh-088814374/";
 export const email = "ekjot2727@gmail.com";
+// Pin implementation links to the revisions reviewed for each case study.
 export const projects = [
 	{
 		slug: "drishti",
+		flow: ["Camera feed", "YOLOv8 + ByteTrack", "Incident log", "PDF report"],
+		implementation:
+			"1dddd3f5b5410d6b255864012d3964ce846fe385/backend/app/api/reports.py",
+		sourceLabel: "PDF generation",
 		problem:
 			"Reviewing hours of footage makes brief safety incidents easy to miss.",
 		result:
@@ -37,6 +42,15 @@ export const projects = [
 	},
 	{
 		slug: "lecture",
+		flow: [
+			"Recorded audio",
+			"Transcript chunks",
+			"Cosine similarity",
+			"Answer with context",
+		],
+		implementation:
+			"502525a96cfe08c6ae6c73a44fb1347918aead53/process_incoming.py",
+		sourceLabel: "Passage retrieval",
 		problem:
 			"Students often remember a concept but forget which recording covered it.",
 		result:
@@ -54,6 +68,15 @@ export const projects = [
 	},
 	{
 		slug: "lexora",
+		flow: [
+			"Agreements",
+			"Clause extraction",
+			"Clause matching",
+			"Cited changes",
+		],
+		implementation:
+			"709575e3e40f28d56b19e273db49bf2c12a2967c/backend/app/engine.py",
+		sourceLabel: "Clause comparison",
 		problem: "Small changes in agreement terms can be hard to spot.",
 		result:
 			"Readers can compare clauses side by side and check the original wording.",
@@ -70,6 +93,14 @@ export const projects = [
 	},
 	{
 		slug: "station",
+		flow: [
+			"Route selection",
+			"Camera path",
+			"WebGL scene",
+			"Interactive chapter",
+		],
+		implementation: "b5a1577619680fa74389e210b657719bfcc68c34/src/World.tsx",
+		sourceLabel: "Flight renderer",
 		problem:
 			"A cinematic introduction can slow down someone reviewing a résumé.",
 		result:
