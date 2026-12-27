@@ -139,6 +139,9 @@ export function planet(i: number, maps: T.Texture[], volume: T.Data3DTexture) {
  vec3 slope=dFdx(height)*cross(dFdy(n),n)+dFdy(height)*cross(n,dFdx(n));
  float relief=dot(slope,sun)/max(.000001,length(cross(dFdx(n),dFdy(n))));
  if(kind<3. || kind==4.)d+=clamp(relief*.003,-.135,.135)*smoothstep(-.15,.22,d);
+ // Strengthen relief only around the lunar terminator. Crater walls
+ // retain a low reflected fill instead of turning solid black.
+ if(kind==1.)d+=clamp(relief*.003,-.105,.105)*(1.-smoothstep(.0,.65,abs(d)));
  float light=.055+max(0.,d)*1.26;
  vec3 col;
  if(kind==0.){
@@ -150,7 +153,8 @@ export function planet(i: number, maps: T.Texture[], volume: T.Data3DTexture) {
  float shade=texture2D(cloud,skyUV+vec2(-.0016,.001)).b;
  base*=1.-.38*shade;
  base=mix(base,vec3(.91,.94,1.),smoothstep(.04,.92,dust));
- col=base*(.025+1.5*max(0.,d))+pow(texture2D(night,q).rgb,vec3(1.7))*(1.-smoothstep(-.23,.08,d))*1.85;
+ // A narrow, sun-facing band separates water and cloud at the horizon.
+ col=vec3(.09,.34,.65)*edge*smoothstep(-.12,.54,d)+base*(.025+1.5*max(0.,d))+pow(texture2D(night,q).rgb,vec3(1.7))*(1.-smoothstep(-.23,.08,d))*1.85;
  col+=vec3(.98,.76,.5)*ocean*pow(max(0.,dot(n,normalize(v+sun))),44.)*(1.-dust);
  }else if(kind==5. || kind==6.){
  col=weather(p,kind==6.)*(.063+1.35*max(0.,d));
@@ -161,7 +165,9 @@ export function planet(i: number, maps: T.Texture[], volume: T.Data3DTexture) {
  }else if(kind==2.){
  float hot=smoothstep(.31,.7,mineral);
  vec3 crust=mix(vec3(.034,.018,.02),vec3(.31,.122,.064),terrain);
- float glow=exp(-veins*26.)*.38+fissure;
+ // Local vents pulse at independent phases in the rotating crust.
+ float vent=smoothstep(.58,.73,mineral)*pow(max(0.,sin(t*.91+terrain*39.+mineral*9.)),8.);
+ float glow=(exp(-veins*26.)*.38+fissure)*(1.+1.6*vent);
  vec3 lava=mix(vec3(1.,.046,.003),vec3(1.9,.56,.04),hot*fissure);
  float ash=fbm(spin(p,.012*t)*.12);
  crust*=.53+.6*mineral+.31*fine;
@@ -172,6 +178,7 @@ export function planet(i: number, maps: T.Texture[], volume: T.Data3DTexture) {
  float spot=smoothstep(.285,.43,terrain+.08*(mineral-.5));
  col=mix(vec3(.5,.016,.001),vec3(1.45,.71,.115),smoothstep(.29,.82,cells))*(.17+.83*spot);
  col*= (.95-.52*edge)*(.63+.7*mineral);
+ col+=vec3(.54,.22,.036)*smoothstep(.52,.76,cells)*edge*(.7+.3*sin(t+mineral*18.));
  }else{
  vec3 ice=mix(vec3(.012,.17,.28),vec3(.44,.71,.82),smoothstep(.21,.73,terrain));
  float cap=smoothstep(.17,.39,abs(q.y-.5)+.14*(mineral-.5));
@@ -179,12 +186,17 @@ export function planet(i: number, maps: T.Texture[], volume: T.Data3DTexture) {
  col+=vec3(.006,.18,.32)*fissure*(.27+mineral);
  float splinter=abs(mineral+.05*(fine-.5)-.5);
  col+=vec3(.09,.22,.27)*(1.-smoothstep(.0,.018,splinter))*exp(-veins*26.);
+ // Light only one lip of each ice fracture. Derivative width keeps
+ // subpixel cracks from sparkling during a camera move.
+ float shelf=smoothstep(.009,.018+width,veins)*(1.-smoothstep(.018,.039+width,veins));
  col*=.84+.27*fine;
+ col+=vec3(.09,.21,.24)*shelf*light*smoothstep(.46,.55,terrain);
  col+=vec3(.64,.95,1.)*pow(max(0.,dot(n,normalize(v+sun))),48.);
  }
  if(kind==0. || kind==6.){
  float polar=abs(q.y-.5)-.30+.022*sin(q.x*37.699+.32*t)+.033*(terrain-.5);
  float curtain=exp(-abs(polar)*73.)*(.21+.79*mineral);
+ if(kind==6.)curtain*=1.45+.52*sin(36.*p.x+12.*p.z+t*.52);
  col+=mix(vec3(.01,.71,.39),vec3(.32,.07,.91),smoothstep(.0,.03,polar))*curtain*(1.-smoothstep(-.32,.24,d));
  if(kind==0.){
  float dust=texture2D(cloud,q+vec2(.00043*t,0.)).b;
@@ -284,8 +296,10 @@ export function planet(i: number, maps: T.Texture[], volume: T.Data3DTexture) {
  f*=.23+.77*smoothstep(.002,.009,abs(d-1.54));
  vec3 sun=normalize(vec3(-.78,.53,-.43));
  float along=dot(offset,sun);
- if(along<0.)f*=mix(.09,1.,smoothstep(.95,1.06,length(offset-sun*along)/r));
- gl_FragColor=vec4(mix(hue,vec3(1.),.44),f*smoothstep(1.22,1.45,d)*(1.-smoothstep(1.86,2.04,d))*smoothstep(.008,.026,abs(d-1.78)));}`,
+ // Ring material keeps its optical density inside the planet shadow.
+ float illumination=along<0.?mix(.12,1.,smoothstep(.96,1.08,length(offset-sun*along)/r)):1.;
+ f*=1.-.52*exp(-abs(d-1.65)*80.);
+ gl_FragColor=vec4(mix(hue,vec3(1.),.44)*illumination,f*smoothstep(1.22,1.45,d)*(1.-smoothstep(1.86,2.04,d))*smoothstep(.008,.026,abs(d-1.78)));}`,
 			}),
 		);
 		rings.rotation.set(1.24, 0.12, 0.4);
