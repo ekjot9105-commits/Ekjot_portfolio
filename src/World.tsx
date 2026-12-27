@@ -10,6 +10,7 @@ import { gap, planet, surfaceNoise } from "./planets";
 import { useTrip, settle } from "./navigation";
 import { usePilot, type Controls } from "./pilot";
 type Props = Controls & {
+	opening: number | null;
 	exploring: boolean;
 	still: boolean;
 	ready: () => void;
@@ -404,7 +405,15 @@ function build(maps: T.Texture[]) {
 		glow,
 	};
 }
-function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
+function Orbit({
+	opening,
+	exploring,
+	still,
+	ready,
+	fail,
+	mode,
+	change,
+}: Props) {
 	const maps = useLoader(T.TextureLoader, mapUrls);
 	const scene = useMemo(() => build(maps), [maps]);
 	const gl = useThree((s) => s.gl);
@@ -513,14 +522,23 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			0.066 * Math.sin(t * 0.69);
 		const shipZ =
 			5.5 + arc * 4 + dir * bank * 1.6 - arrival * [1, 3, 6, 2, 9, 5, 4][id];
-		const range = 7.5 + arc * 2 + shot.range;
+		// Wall time prevents a slow renderer from extending the intro. All
+		// offsets converge on the ordinary Earth camera before controls take over.
+		const elapsed =
+			opening === null ? 2.8 : (performance.now() - opening) / 1000;
+		const reveal = 1 - T.MathUtils.smootherstep(elapsed, 0, 2.8);
+		const ignition =
+			T.MathUtils.smootherstep(elapsed, 0.3, 0.89) *
+			(1 - T.MathUtils.smootherstep(elapsed, 0.89, 2.5));
+		const range = 7.5 + arc * 2 + shot.range + reveal * 3.4;
 		const drift = still ? 0 : Math.sin(t * 0.29);
 		camera.position.set(
 			base +
 				turn * (shipX - base) -
 				range * Math.sin(yaw) +
 				s.dx * 0.052 +
-				drift * 0.065,
+				drift * 0.065 -
+				reveal * (phone ? 1.4 : 3.2),
 			(phone ? -3 + 2.5 * s.focus : 0) * (1 - turn) +
 				turn * (shipY + 1.85 + shot.height) +
 				s.dy * 0.036,
@@ -531,7 +549,9 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 			(phone ? -3 + 2.5 * s.focus : 0) * (1 - turn) + turn * (shipY - 0.08),
 			-5 + turn * (shipZ + 5 - 5 * Math.cos(yaw)),
 		);
-		camera.rotateZ(-dir * bank * 0.117 + sweep * 0.055 + dir * shot.roll);
+		camera.rotateZ(
+			0.065 * reveal - dir * bank * 0.117 + sweep * 0.055 + dir * shot.roll,
+		);
 		camera.fov = 44 + arc * (s.guide ? 5 : 4) + shot.lens + coast * 9;
 		camera.updateProjectionMatrix();
 		const { stars, ship, dust, planets, docks, jets, belt } = scene;
@@ -598,7 +618,7 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		stars.position.set(s.x + s.dx * 0.12, s.dy * 0.08, 0);
 		const shade = (1 - 0.89 * blackout) * (1 - (id === 4 ? 0.48 : 0) * pulse);
 		stars.material.opacity = region.stars * shade;
-		scene.sky.material.uniforms.exposure.value = shade;
+		scene.sky.material.uniforms.exposure.value = shade * (1 - 0.74 * reveal);
 		scene.islands.material.opacity *= shade;
 		scene.eclipse.material.uniforms.visibility.value *= shade;
 		scene.relay.visible = blackout < 0.1;
@@ -748,6 +768,7 @@ function Orbit({ exploring, still, ready, fail, mode, change }: Props) {
 		);
 		const thrust =
 			0.12 +
+			ignition * 0.85 +
 			arc * (1.33 - 0.84 * u) +
 			0.34 * Math.sin(Math.PI * T.MathUtils.clamp(s.u / 0.36, 0, 1)) ** 2;
 		// Blend reflected light between the actual departure and arrival worlds.

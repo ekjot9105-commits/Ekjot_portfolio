@@ -1069,3 +1069,26 @@ header {
 		padding: 3px 12px;
 	}
 }
+
+@media (prefers-reduced-motion: no-preference) {
+	.opening .signature {
+		animation: revealName 1.1s ease-out;
+	}
+	.opening::before {
+		animation: sunrise 2.8s ease-out;
+	}
+}
+@keyframes revealName {
+	from {
+		opacity: 0.4;
+		translate: 0 12px;
+	}
+}
+@keyframes sunrise {
+	from {
+		box-shadow: inset 0 0 28vw 12vw #01050bea;
+	}
+	to {
+		box-shadow: inset 0 0 0 0 transparent;
+	}
+}

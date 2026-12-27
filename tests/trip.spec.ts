@@ -54,7 +54,7 @@ for (const width of [1440, 390])
 			).toBeVisible();
 			expect(
 				await page
-					.locator("section")
+					.locator("section.copy")
 					.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
 			).toBeTruthy();
 		}
@@ -352,4 +352,17 @@ test("pinch zooms the scene without picking and reset restores framing", async (
 	await page.getByRole("button", { name: "Reset camera" }).tap();
 	await expect.poll(depth).toBeCloseTo(-13, 2);
 	await page.close();
+});
+
+test("opening yields to user input and never repeats in the tab", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await expect(page.locator("main")).toHaveClass(/opening/, { timeout: 12000 });
+	await page.getByRole("link", { name: /View work/ }).click();
+	await expect(page).toHaveURL(/#projects$/);
+	await page.locator('header a[href="#origin"]').click();
+	await page.reload();
+	await expect(page.locator(".explore")).toBeVisible();
+	await expect(page.locator("main")).not.toHaveClass(/opening/);
 });

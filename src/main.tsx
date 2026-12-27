@@ -280,6 +280,35 @@ function watchChapter(panel: HTMLElement | null) {
 	};
 }
 
+// The opening is a camera move, never a loading gate. A deep link, reduced
+// motion or the first interaction takes priority over the cinematic.
+function useOpening(ready: boolean, enabled: boolean) {
+	const [start, setStart] = useState<number | null>(null);
+	const [initialHome] = useState(enabled);
+	useEffect(() => {
+		if (!initialHome || !ready || !enabled) return;
+		try {
+			if (sessionStorage.getItem("beyond-opening")) return;
+			sessionStorage.setItem("beyond-opening", "seen");
+		} catch {
+			// With storage blocked, avoid replaying the shot on every navigation.
+			return;
+		}
+		setStart(performance.now());
+		const finish = () => setStart(null);
+		const timeout = window.setTimeout(finish, 2800);
+		const events = ["keydown", "pointerdown", "wheel", "hashchange"] as const;
+		for (const event of events)
+			window.addEventListener(event, finish, { passive: true });
+		return () => {
+			window.clearTimeout(timeout);
+			for (const event of events) window.removeEventListener(event, finish);
+			finish();
+		};
+	}, [initialHome, ready, enabled]);
+	return enabled ? start : null;
+}
+
 function App() {
 	const [mode, change] = useState<"orbit" | "cockpit">("orbit");
 	useEffect(() => {
@@ -299,6 +328,10 @@ function App() {
 	const home = room < 0,
 		destinations = ["Origin", ...rooms],
 		label = destinations[room + 1];
+	const opening = useOpening(
+		ready,
+		home && !still && !lite && !intro && !explore && mode === "orbit",
+	);
 	function fallback() {
 		change("orbit");
 		settle();
@@ -351,6 +384,7 @@ function App() {
 				<Guard fail={fallback}>
 					<Suspense fallback={null}>
 						<World
+							opening={opening}
 							mode={mode}
 							change={change}
 							still={still}
@@ -395,6 +429,7 @@ function App() {
 				hidden={mode !== "orbit"}
 				className={[
 					home ? "home" : "inside",
+					opening !== null ? "opening" : "",
 					lite ? "lite" : "",
 					still ? "still" : "",
 					intro ? "transit" : "",
@@ -450,26 +485,23 @@ function App() {
 							{menu ? "Close ×" : "Menu +"}
 						</button>
 						<nav aria-label="Portfolio" className={menu ? "open" : ""}>
-							<a
-								href="#origin"
-								aria-current={home ? "page" : undefined}
-								onClick={() => {
-									setMenu(false);
-									window.dispatchEvent(new Event("recenter"));
-								}}
-							>
-								Origin
-							</a>
-							{chapters.map((name, i) => (
-								<a
-									key={name}
-									href={url(i)}
-									aria-current={i === room ? "page" : undefined}
-									onClick={() => setMenu(false)}
-								>
-									{name}
-								</a>
-							))}
+							{["Origin", ...chapters].map((name, index) => {
+								const destination = index - 1;
+								return (
+									<a
+										key={name}
+										href={destination < 0 ? "#origin" : url(destination)}
+										aria-current={room === destination ? "page" : undefined}
+										onClick={() => {
+											setMenu(false);
+											if (destination < 0)
+												window.dispatchEvent(new Event("recenter"));
+										}}
+									>
+										{name}
+									</a>
+								);
+							})}
 						</nav>
 						<a
 							className="resume"
