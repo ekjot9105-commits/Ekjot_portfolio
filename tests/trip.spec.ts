@@ -23,6 +23,21 @@ for (const width of [1440, 390])
 		await expect(
 			page.getByText("A teaching assistant for recorded lectures"),
 		).toBeVisible();
+		const header = page.locator("header");
+		await expect(header.locator('a[href="#overview"]')).toHaveCount(0);
+		if (width === 390) await header.locator(".menu").click();
+		const origin = header.getByRole("link", { name: "Origin", exact: true });
+		await origin.click();
+		await expect(page).toHaveURL(/#origin$/);
+		await expect(page.locator(".signature")).toBeVisible();
+		await expect(header.locator('a[href="#origin"]')).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+		await expect(header.locator(".menu")).toHaveAttribute(
+			"aria-expanded",
+			"false",
+		);
 		for (const title of [
 			"Education",
 			"Projects",

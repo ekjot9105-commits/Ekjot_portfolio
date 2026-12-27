@@ -417,7 +417,16 @@ function App() {
 							{menu ? "Close ×" : "Menu +"}
 						</button>
 						<nav aria-label="Portfolio" className={menu ? "open" : ""}>
-							<a href="#overview">Quick overview</a>
+							<a
+								href="#origin"
+								aria-current={home ? "page" : undefined}
+								onClick={() => {
+									setMenu(false);
+									window.dispatchEvent(new Event("recenter"));
+								}}
+							>
+								Origin
+							</a>
 							{chapters.map((name, i) => (
 								<a
 									key={name}
