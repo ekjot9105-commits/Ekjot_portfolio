@@ -365,12 +365,25 @@ function App() {
 			{mode !== "orbit" && (
 				<div className="helm">
 					<div className="glass" />
-					<div className="reticle">+</div>
+					<div className="reticle" aria-hidden="true">
+						+
+					</div>
+					<div className="instruments">
+						<small>
+							{label} ? {home ? "Earth" : "Station"} lock
+						</small>
+						<div id="orientation" aria-live="off" />
+					</div>
 					<div className="hud">
-						<small>BEYOND / {label}</small>
 						<strong>Pilot view</strong>
 						<span>Drag to look around &middot; Scroll or pinch to zoom</span>
 						<div>
+							<button
+								type="button"
+								onClick={() => window.dispatchEvent(new Event("recenter"))}
+							>
+								Recenter
+							</button>
 							<button type="button" onClick={() => change("orbit")}>
 								Exit cockpit
 							</button>

@@ -233,6 +233,22 @@ export function usePilot(
 			camera.rotateX(v.pitch);
 
 			camera.fov *= 1 - v.z * 0.34;
+			// Relative to the station sightline. Update only when a displayed degree
+			// changes, without scheduling a React render on every camera frame.
+			const readout = document.getElementById("orientation");
+			if (readout) {
+				const degrees = (angle: number) =>
+					Math.round(T.MathUtils.radToDeg(angle));
+				const text =
+					"YAW " +
+					degrees(v.yaw) +
+					"?   PITCH " +
+					degrees(v.pitch) +
+					"?   FOV " +
+					Math.round(camera.fov) +
+					"?";
+				if (readout.textContent !== text) readout.textContent = text;
+			}
 		}
 		camera.updateProjectionMatrix();
 		camera.updateMatrixWorld();

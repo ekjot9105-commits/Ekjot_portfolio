@@ -1010,3 +1010,62 @@ header {
 		letter-spacing: 0.03em;
 	}
 }
+
+.instruments {
+	position: absolute;
+	top: 4%;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 10px 18px;
+	text-align: center;
+	background: linear-gradient(
+		90deg,
+		transparent,
+		#04121fe0 18% 82%,
+		transparent
+	);
+	border-bottom: 1px solid #99e4ff52;
+	font: 12px / 1.9 var(--mono);
+	white-space: pre;
+	color: #b4f3ff;
+	text-shadow: 0 0 9px #388aa8;
+}
+.glass {
+	background: linear-gradient(
+		110deg,
+		#c2e6ff12,
+		transparent 22% 74%,
+		#b7dafe0a
+	);
+	outline: 3px solid #354556;
+	outline-offset: -10px;
+}
+.reticle::after {
+	content: "";
+	position: absolute;
+	inset: -12px;
+	background: repeating-conic-gradient(
+		#aef5ff99 0 1deg,
+		transparent 1deg 15deg
+	);
+	mask-image: radial-gradient(
+		circle,
+		transparent 60%,
+		black 61% 66%,
+		transparent 67%
+	);
+}
+@media (max-height: 520px) {
+	.hud {
+		padding: 4px;
+		gap: 0;
+	}
+	.hud span,
+	.hud strong {
+		display: none;
+	}
+	.instruments {
+		top: 0;
+		padding: 3px 12px;
+	}
+}

@@ -175,6 +175,12 @@ test("gentle camera controls and cockpit exit", async ({ page }) => {
 	await page.getByRole("button", { name: "Reset camera" }).click();
 	await enter.click();
 	await expect(page.getByText("Pilot view")).toBeVisible();
+	const display = page.locator("#orientation");
+	await expect(display).toContainText("FOV 44");
+	await page.mouse.wheel(0, -350);
+	await expect(display).not.toContainText("FOV 44");
+	await page.getByRole("button", { name: "Recenter", exact: true }).click();
+	await expect(display).toContainText("FOV 44");
 	await expect(
 		page.getByRole("button", { name: "Dock", exact: true }),
 	).toHaveCount(0);

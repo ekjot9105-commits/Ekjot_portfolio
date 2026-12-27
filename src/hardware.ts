@@ -381,6 +381,13 @@ export function craft() {
 		for (let k = 0; k < 5; k++)
 			box(side * (0.24 + 0.05 * k), 0.16, 1.607, 0.028, 0.096, 0.018, carbon);
 	}
+	// Paired ceramic bands and exposed fasteners sit on the engine rails.
+	for (const side of [-1, 1]) {
+		for (let i = 0; i < 3; i++) {
+			const z = 1.24 + i * 0.085;
+			box(side * 0.8, 0.322, z, 0.23, 0.014, 0.044, i === 0 ? copper : ivory);
+		}
+	}
 	const skin = finish();
 	skin.material.metalness = 1;
 	skin.material.onBeforeCompile = (shader) => {
@@ -406,6 +413,9 @@ export function craft() {
  float rivet=1.-smoothstep(.012,.024+aa,length(dist-.065));
  float alloy=fract(sin(dot(floor(grid),vec2(41.1,29.7)))*893.);
  float grit=.5+.5*sin(panel.x*440.+sin(panel.y*13.))*(1.-smoothstep(.002,.014,fwidth(panel.x)));
+ // Restrict edge wear to resolved seams to avoid shimmer at flight distance.
+ float wear=seam*grit*(1.-smoothstep(.025,.085,aa));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.56,.61),.38*wear);
  float heat=smoothstep(1.16,2.02,plating.z);
  float paint=smoothstep(.28,.6,diffuseColor.g);
  float metal=smoothstep(.006,.029,diffuseColor.b)*(1.-paint);
